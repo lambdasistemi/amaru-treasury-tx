@@ -1,0 +1,1 @@
+amaru-treasury-tx 0.2.22.0

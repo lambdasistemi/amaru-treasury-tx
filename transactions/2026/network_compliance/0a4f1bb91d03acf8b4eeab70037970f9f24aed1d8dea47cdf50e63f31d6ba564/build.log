@@ -1,0 +1,10 @@
+tx-build: intent <- /tmp/attx-cyber-november-20261203-indexer/intent.json
+tx-build: parsed action=Disburse network=mainnet
+tx-build: connecting to /srv/prod-hot/cardano/mainnet/ipc/node.socket
+tx-build: required utxos: 7
+tx-build: handshake ok (magic 764824073 matches intent network=mainnet)
+tx-build: built 2234 bytes  fee=516750  total_collateral=775125
+tx-build: re-evaluated 3 redeemers, 0 failed
+tx-build: cbor -> /tmp/attx-cyber-november-20261203-indexer/unsigned-tx.hex
+tx-build: VALIDATION OK
+tx-build: report -> /tmp/attx-cyber-november-20261203-indexer/report.json

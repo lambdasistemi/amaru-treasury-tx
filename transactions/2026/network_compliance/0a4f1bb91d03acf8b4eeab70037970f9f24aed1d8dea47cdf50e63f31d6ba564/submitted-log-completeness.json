@@ -1,0 +1,16 @@
+{
+  "checked_utc": "2026-12-04T11:32:25+00:00",
+  "scope": "Invoice #3559 operator session run directory /tmp/attx-cyber-november-20261203-indexer",
+  "logs_checked": [
+    "/tmp/attx-cyber-november-20261203-indexer/submit.log"
+  ],
+  "transactions": [
+    {
+      "txid": "0a4f1bb91d03acf8b4eeab70037970f9f24aed1d8dea47cdf50e63f31d6ba564",
+      "submit_log": "/tmp/attx-cyber-november-20261203-indexer/submit.log",
+      "archive": "transactions/2026/network_compliance/0a4f1bb91d03acf8b4eeab70037970f9f24aed1d8dea47cdf50e63f31d6ba564"
+    }
+  ],
+  "missing_archives": [],
+  "missing_count": 0
+}

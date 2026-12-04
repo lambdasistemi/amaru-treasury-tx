@@ -1,0 +1,63 @@
+body
++- collateralInputs
+|  `- 0
+|     `- {"index":2,"txId":"1296fd57bd8b52495d23acd6eaa2fc727e961894faba29e331b122336a54993e"}
++- fee
+|  `- 0.516750 ADA (516750 lovelace)
++- inputs
+|  +- 0
+|  |  `- {"index":0,"txId":"1296fd57bd8b52495d23acd6eaa2fc727e961894faba29e331b122336a54993e"}
+|  +- 1
+|  |  `- {"index":2,"txId":"1296fd57bd8b52495d23acd6eaa2fc727e961894faba29e331b122336a54993e"}
+|  `- 2
+|     `- {"index":1,"txId":"559ac05b39826991026a9b011f0ce380d9b9919fbc0118ddce043e2185c6b556"}
++- outputs
+|  +- 0
+|  |  +- address
+|  |  |  `- "amaru-treasury.network_compliance.account"
+|  |  +- assets
+|  |  |  `- c48cbb3d5e57ed56e276bc45f99ab39abe94e6cd7ac39fb402da47ad
+|  |  |     `- 0014df105553444d
+|  |  |        `- 4750000000
+|  |  `- coin
+|  |     `- 199561.651144 ADA (199561651144 lovelace)
+|  +- 1
+|  |  +- address
+|  |  |  `- {"bytes":"01c036c15399bd8f9a36c042afbf3cad16edb71dbc13c2ede6c38942cb46145907de69e88b3bcb27146b64cdb0ac896f5e1a6cc7d46b2afa50"}
+|  |  +- assets
+|  |  |  `- c48cbb3d5e57ed56e276bc45f99ab39abe94e6cd7ac39fb402da47ad
+|  |  |     `- 0014df105553444d
+|  |  |        `- 18750000000
+|  |  `- coin
+|  |     `- 1.189560 ADA (1189560 lovelace)
+|  `- 2
+|     +- address
+|     |  `- "user.recipient"
+|     +- assets
+|     |  `- "no native assets"
+|     `- coin
+|        `- 8.342891 ADA (8342891 lovelace)
++- referenceInputs
+|  +- 0
+|  |  `- {"index":0,"txId":"11ace24a7b0caad4a68a38ef2fff18185dc9ea604e84425dab487cae94e4cf54"}
+|  +- 1
+|  |  `- {"index":2,"txId":"25ba96f5deb14bb5c56e7542d6a9ba8450f52cc698ebd74574e1a0525d861095"}
+|  +- 2
+|  |  `- {"index":0,"txId":"810bfcbde85ae72f27d7e8cd154c03c802de15d3fa0dd83a32a4b0fdba330b3c"}
+|  `- 3
+|     `- {"index":2,"txId":"e7b395a93d49a17994d66df0e4778a01dee05e7711e6612f28d97b63e4e6311c"}
++- requiredSigners
+|  +- 0
+|  |  `- "8bd03209d227956aaf9670751e0aa2057b51c1537a43f155b24fb1c1"
+|  `- 1
+|     `- "f3ab64b0f97dcf0f91232754603283df5d75a1201337432c04d23e2e"
++- totalCollateral
+|  `- 0.775125 ADA (775125 lovelace)
++- validityInterval
+|  +- invalidBefore
+|  |  `- null
+|  `- invalidHereafter
+|     `- 204915193
+`- withdrawals
+   `- 581df1a64d1b9e1aeffe54056034d84977061b45a92691efc282fbee3fc094
+      `- 0.000000 ADA (0 lovelace)

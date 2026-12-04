@@ -1,0 +1,4 @@
+key hash of witness vkey : f3ab64b0f97dcf0f91232754603283df5d75a1201337432c04d23e2e
+matches expected owner   : True
+signature over txid      : True
+control: tampered txid   : False (must be False)

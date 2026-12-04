@@ -1,0 +1,7 @@
+this path will be fetched (0.11 MiB download, 0.99 MiB unpacked):
+  /nix/store/rhfcyrn925mi3pi7a3ih06jg9zxankwh-python3.13-pynacl-1.6.2
+copying path '/nix/store/rhfcyrn925mi3pi7a3ih06jg9zxankwh-python3.13-pynacl-1.6.2' from 'https://cache.nixos.org'...
+key hash of witness vkey : 8bd03209d227956aaf9670751e0aa2057b51c1537a43f155b24fb1c1
+matches expected owner   : True
+signature over txid      : True
+control: tampered txid   : False (must be False)

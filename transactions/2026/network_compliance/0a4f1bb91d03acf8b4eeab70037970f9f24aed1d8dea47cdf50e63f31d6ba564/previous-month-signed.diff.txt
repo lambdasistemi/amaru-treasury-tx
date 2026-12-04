@@ -1,0 +1,34 @@
+body
++- collateralInputs
+|  `- 0
+|     +- A: {"index":2,"txId":"ec16d8ad8e573469f18a3626830e1fe5d7bdbbf6c8e8bbd72824c38dc15b36c8"}
+|     `- B: {"index":2,"txId":"1296fd57bd8b52495d23acd6eaa2fc727e961894faba29e331b122336a54993e"}
++- fee
+|  +- A: 0.447614 ADA (447614 lovelace)
+|  `- B: 0.516750 ADA (516750 lovelace)
++- inputs
+|  +- + 2: {"index":1,"txId":"559ac05b39826991026a9b011f0ce380d9b9919fbc0118ddce043e2185c6b556"}
+|  +- 0
+|  |  +- A: {"index":0,"txId":"ec16d8ad8e573469f18a3626830e1fe5d7bdbbf6c8e8bbd72824c38dc15b36c8"}
+|  |  `- B: {"index":0,"txId":"1296fd57bd8b52495d23acd6eaa2fc727e961894faba29e331b122336a54993e"}
+|  `- 1
+|     +- A: {"index":2,"txId":"ec16d8ad8e573469f18a3626830e1fe5d7bdbbf6c8e8bbd72824c38dc15b36c8"}
+|     `- B: {"index":2,"txId":"1296fd57bd8b52495d23acd6eaa2fc727e961894faba29e331b122336a54993e"}
++- outputs
+|  +- 0
+|  |  `- assets
+|  |     `- c48cbb3d5e57ed56e276bc45f99ab39abe94e6cd7ac39fb402da47ad
+|  |        `- 0014df105553444d
+|  |           +- A: 2500000000
+|  |           `- B: 4750000000
+|  `- 2
+|     `- coin
+|        +- A: 8.859641 ADA (8859641 lovelace)
+|        `- B: 8.342891 ADA (8342891 lovelace)
++- totalCollateral
+|  +- A: 0.671421 ADA (671421 lovelace)
+|  `- B: 0.775125 ADA (775125 lovelace)
+`- validityInterval
+   `- invalidHereafter
+      +- A: 201618201
+      `- B: 204915193

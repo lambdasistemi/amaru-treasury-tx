@@ -1,0 +1,20 @@
+[Info] provider.withAcquired start
+[Info] provider.handle.queryProtocolParamsH start
+[Info] provider.handle.queryProtocolParamsH ok after 537 ms
+[Info] indexer.queryUTxOByTxIn start
+[Info] indexer.queryUTxOByTxIn ok after 9 ms
+[Info] provider.handle.queryLedgerSnapshotH start
+[Info] provider.handle.queryLedgerSnapshotH ok after 1 ms
+[Info] provider.handle.evaluateTxH start
+[Info] provider.handle.evaluateTxH ok after 208 ms
+[Info] provider.handle.evaluateTxH start
+[Info] provider.handle.evaluateTxH ok after 195 ms
+[Info] provider.handle.evaluateTxH start
+[Info] provider.handle.evaluateTxH ok after 199 ms
+[Info] provider.handle.evaluateTxH start
+[Info] provider.handle.evaluateTxH ok after 236 ms
+[Info] provider.handle.evaluateTxH start
+[Info] provider.handle.evaluateTxH ok after 193 ms
+[Info] provider.handle.evaluateTxH start
+[Info] provider.handle.evaluateTxH ok after 169 ms
+[Info] provider.withAcquired ok after 1802 ms

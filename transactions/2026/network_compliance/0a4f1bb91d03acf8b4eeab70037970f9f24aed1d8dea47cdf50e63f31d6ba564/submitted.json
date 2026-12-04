@@ -1,0 +1,10 @@
+{
+  "txid": "0a4f1bb91d03acf8b4eeab70037970f9f24aed1d8dea47cdf50e63f31d6ba564",
+  "block": "2b99d8dfcb43211e9e8cbad1dfdb93b85e06aba066344b55bdc35b3202e6afc4",
+  "slot": 204817379,
+  "block_time": 1796383670,
+  "timestamp": "2026-12-04T11:27:50+00:00",
+  "submitter": "amaru-treasury-tx 0.2.22.0 (Paolo; explicit user authorization)",
+  "fee_lovelace": 516750,
+  "valid_contract": true
+}

@@ -1,0 +1,21 @@
+started ogmios-mainnet-eval-check on 127.0.0.1:11337
+{"network":"mainnet","currentEra":"conway","connectionStatus":"connected","tip":204814989,"sync":1.00000,"version":"v6.14.0 (8d5799df)"}
+
+=== declared execution units inside the signed tx (redeemer witnesses)
+  spend#0 declared memory=628656 cpu=207592926  (pattern occurrences in tx: 1)
+  spend#2 declared memory=637044 cpu=212843880  (pattern occurrences in tx: 1)
+  reward#0 declared memory=249185 cpu=84776168  (pattern occurrences in tx: 1)
+
+=== REAL signed transaction: Ogmios evaluateTransaction
+{"evaluated":[{"purpose":"spend","index":0,"memory":628656,"cpu":207592926},{"purpose":"spend","index":2,"memory":637044,"cpu":212843880},{"purpose":"withdraw","index":0,"memory":249185,"cpu":84776168}]}
+
+=== CONTROL: treasury change output reduced by 1 USDM (value leaving treasury exceeds disbursed amount)
+pattern occurrences: 1 (must be 1)
+mutant differs from real in 4 byte positions
+{"error_code":3010,"message":"Some scripts of the transactions terminated with error(s).","data":"[{\"validator\":{\"index\":0,\"purpose\":\"spend\"},\"error\":{\"code\":3012,\"message\":\"Some of the scripts failed to evaluate to a positive outcome. The field 'data.validationError' informs about the nature of the error, and 'data.traces' lists all the execution traces collected during the script execution.\",\"data\":{\"validationError\":\"An error has occurred:\\nThe machine terminated because of an error, either"}
+
+=== CONTROL: required signer f3ab64b0... replaced by a non-owner hash (owner-plus-one-other policy must fail)
+pattern occurrences: 1 (must be 1)
+mutant differs from real in 1 byte positions
+{"error_code":3010,"message":"Some scripts of the transactions terminated with error(s).","data":"[{\"validator\":{\"index\":0,\"purpose\":\"withdraw\"},\"error\":{\"code\":3012,\"message\":\"Some of the scripts failed to evaluate to a positive outcome. The field 'data.validationError' informs about the nature of the error, and 'data.traces' lists all the execution traces collected during the script execution.\",\"data\":{\"validationError\":\"An error has occurred:\\nThe machine terminated because of an error, eit"}
+container ogmios-mainnet-eval-check removed

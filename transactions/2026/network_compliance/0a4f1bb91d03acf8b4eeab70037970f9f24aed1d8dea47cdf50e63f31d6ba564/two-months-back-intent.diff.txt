@@ -1,0 +1,41 @@
+12c12
+<     "description": "Pay 18750 USDM to CAG for Cyber Castellum September 2026.",
+---
+>     "description": "Pay 18750 USDM to CAG for Cyber Castellum November 2026.",
+15c15
+<     "justification": "Acceptance of the Cyber Castellum September 2026 cycle review.",
+---
+>     "justification": "Acceptance of the Cyber Castellum November 2026 cycle review.",
+35,36c35,36
+<         "label": "Invoice #3536 - CYBER CASTELLUM CORPORATION",
+<         "uri": "ipfs://bafybeih2x7djuckim3cnjdox3isp5qnswampvoframvnkdrugcwwyz62se"
+---
+>         "label": "Invoice #3559 - CYBER CASTELLUM CORPORATION",
+>         "uri": "ipfs://bafybeib4iaahvgw4k7smncobijqr74jxjrva5zmg75i3dzvew7u6fsjx54"
+40,41c40,41
+<         "label": "September2026 cycle review - CYBER CASTELLUM CORPORATION",
+<         "uri": "ipfs://bafybeiedjrhylujzaujmbbahc5xhjy46hjr5nf2dkc7knpnrate3w2ls34"
+---
+>         "label": "November2026 cycle review - CYBER CASTELLUM CORPORATION",
+>         "uri": "ipfs://bafybeihfv7svgqsu4mgg7wtlc7jfohneqyhoymhgkuitxvit6t62dkja6a"
+55c55
+<     "treasuryLeftoverLovelace": 199564030264,
+---
+>     "treasuryLeftoverLovelace": 199562840704,
+57c57
+<     "treasuryLeftoverUsdm": 21250000000,
+---
+>     "treasuryLeftoverUsdm": 4750000000,
+60c60,61
+<       "9b1042aa25c7e69b1965e668e6265b3f3e65e0a8c780016d6c56b175986acfb3#1"
+---
+>       "559ac05b39826991026a9b011f0ce380d9b9919fbc0118ddce043e2185c6b556#1",
+>       "1296fd57bd8b52495d23acd6eaa2fc727e961894faba29e331b122336a54993e#0"
+67c68
+<   "validityUpperBoundSlot": 199388149,
+---
+>   "validityUpperBoundSlot": 204915193,
+71c72
+<     "txIn": "282bebe2ec58fbf28dc9f410e954f577ba2c055b9878d6a46eeac3352b369abf#1"
+---
+>     "txIn": "1296fd57bd8b52495d23acd6eaa2fc727e961894faba29e331b122336a54993e#2"

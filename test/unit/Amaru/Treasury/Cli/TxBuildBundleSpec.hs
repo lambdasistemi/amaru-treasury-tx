@@ -24,6 +24,7 @@ import Control.Exception
     , throwIO
     , try
     )
+import Control.Monad (forM_)
 import Control.Tracer (Tracer (..))
 import Data.Aeson qualified as A
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -114,16 +115,23 @@ readIfExists p = do
 {- | Run the real emission with stderr redirected to a file, the
 trace collected, and every output file read back.
 -}
-run
+run :: Built -> BuildResult -> Bool -> IO Run
+run b result withBundle =
+    runAt b result withBundle $ \dir ->
+        (dir <> "/out.hex", dir <> "/report.json", dir <> "/bundle.json")
+
+{- | Like 'run', with the (out, report, bundle) paths chosen from the
+temporary directory.
+-}
+runAt
     :: Built
     -> BuildResult
     -> Bool
+    -> (FilePath -> (FilePath, FilePath, FilePath))
     -> IO Run
-run Built{..} result withBundle =
+runAt Built{..} result withBundle layout =
     withSystemTempDirectory "tx-build-bundle" $ \dir -> do
-        let out = dir <> "/out.hex"
-            report = dir <> "/report.json"
-            bundle = dir <> "/bundle.json"
+        let (out, report, bundle) = layout dir
             request =
                 BundleRequest
                     { brqPath = bundle
@@ -244,3 +252,28 @@ spec = describe "tx-build --bundle (#528)" $
             rBundle bad `shouldBe` Nothing
             good <- run b (bResult b) True
             rBundle good `shouldSatisfy` (/= Nothing)
+
+        describe "a --bundle path that names an output file"
+            $ forM_
+                [
+                    ( "--out"
+                    , \dir -> (dir <> "/same.hex", dir <> "/r.json", dir <> "/same.hex")
+                    )
+                ,
+                    ( "--report"
+                    , \dir -> (dir <> "/o.hex", dir <> "/same.json", dir <> "/same.json")
+                    )
+                ,
+                    ( "--out through another spelling"
+                    , \dir -> (dir <> "/same.hex", dir <> "/r.json", dir <> "/./same.hex")
+                    )
+                ]
+            $ \(label, layout) ->
+                it ("is refused before anything is written: " <> label) $
+                    \b -> do
+                        clash <- runAt b (bResult b) True layout
+                        rExit clash `shouldBe` Just (ExitFailure 1)
+                        rOut clash `shouldBe` Nothing
+                        rReport clash `shouldBe` Nothing
+                        rBundle clash `shouldBe` Nothing
+                        rStderr clash `shouldSatisfy` T.isInfixOf "--bundle"

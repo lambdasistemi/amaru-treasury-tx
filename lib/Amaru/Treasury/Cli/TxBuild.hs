@@ -13,6 +13,7 @@ module Amaru.Treasury.Cli.TxBuild
     , emitBuildResult
     ) where
 
+import Control.Monad (forM_, when)
 import Control.Tracer (Tracer (..), traceWith)
 import Data.ByteString qualified as BS
 import Data.ByteString.Base16 qualified as B16
@@ -37,6 +38,7 @@ import Ouroboros.Network.Magic
     ( NetworkMagic (..)
     , unNetworkMagic
     )
+import System.Directory (canonicalizePath)
 import System.Exit (ExitCode (..), exitFailure, exitWith)
 import System.IO qualified as IO
 
@@ -279,6 +281,7 @@ emitBuildResult
     -> BuildResult
     -> IO ()
 emitBuildResult tr bundle outPath reportPath magic some tbr = do
+    mapM_ (refuseOutputClash outPath reportPath . brqPath) bundle
     let cborStrict = BSL.toStrict (brCborBytes tbr)
         hexed = B16.encode cborStrict
         Coin feeLov = brFeeLovelace tbr
@@ -364,6 +367,28 @@ emitBuildResult tr bundle outPath reportPath magic some tbr = do
                 "validation-failed"
                 (renderValidationFailures failures)
             exitFailure
+
+{- | Refuse a --bundle path that names the same file as --out or
+--report, before anything is written: the bundle would overwrite the
+unsigned transaction hex or the report. Paths are compared once
+resolved; '-' is standard output, not a file.
+-}
+refuseOutputClash
+    :: Maybe FilePath -> Maybe FilePath -> FilePath -> IO ()
+refuseOutputClash outPath reportPath bundlePath = do
+    bundleFile <- canonicalizePath bundlePath
+    forM_ [("--out", outPath), ("--report", reportPath)] $ \(flag, mp) ->
+        forM_ (mp >>= notStdout) $ \p -> do
+            file <- canonicalizePath p
+            when (file == bundleFile) $ do
+                TIO.hPutStrLn IO.stderr $
+                    "tx-build: --bundle names the same file as "
+                        <> flag
+                        <> ": "
+                        <> T.pack bundlePath
+                exitFailure
+  where
+    notStdout p = if p == "-" then Nothing else Just p
 
 magicFromIntent :: Tracer IO BuildEvent -> Text -> IO NetworkMagic
 magicFromIntent tr = \case

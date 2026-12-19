@@ -29,6 +29,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Base16 qualified as B16
 import Data.ByteString.Lazy qualified as BSL
+import Data.Foldable (toList)
 import Data.List (nub, sort)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -241,6 +242,20 @@ spec = describe "bundle writer (#528)" $
                     sort (bndSigners bundle) `shouldBe` expected
                     length (bndSigners bundle)
                         `shouldBe` length (nub (bndSigners bundle))
+
+            it "writes the same signers into the serialized file" $
+                \b -> do
+                    bundle <- written b
+                    top <- case A.decodeStrict (encodeBundle bundle) of
+                        Just (A.Object o) -> pure o
+                        _ -> fail "bundle is not a JSON object"
+                    let fileSigners = case KeyMap.lookup "signers" top of
+                            Just (A.Array xs) ->
+                                [t | A.String t <- toList xs]
+                            _ -> []
+                    -- the fee wallet is among them: cwt cannot see
+                    -- it missing, so the file itself is compared.
+                    sort fileSigners `shouldBe` expectedSigners b
 
             it "refuses to shorten the signer list" $ \b -> do
                 let walletIn = case bIntent b of

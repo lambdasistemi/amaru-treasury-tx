@@ -57,6 +57,7 @@ import Cardano.Ledger.Api.Tx.Body
     , inputsTxBodyL
     , outputsTxBodyL
     , referenceInputsTxBodyL
+    , reqSignerHashesTxBodyL
     )
 import Cardano.Ledger.Api.Tx.Out (TxOut)
 import Cardano.Ledger.Binary (decCBOR, decodeFullAnnotator)
@@ -330,6 +331,22 @@ spec = describe "bundle goldens (#528)" $ do
                         A.decodeStrict (encodeBundle bundle)
                             :: Maybe A.Value
                 decoded `shouldSatisfy` (/= Nothing)
+                -- cwt cannot see a missing fee-wallet signer, so the file
+                -- itself carries the check: the keys the body requires
+                -- plus the one wallet key that funds and collateralises.
+                let required =
+                        Set.size
+                            ( brFinalTxBody result
+                                ^. reqSignerHashesTxBodyL
+                            )
+                    fileSigners = case decoded of
+                        Just (A.Object o) ->
+                            case KeyMap.lookup "signers" o of
+                                Just (A.Array xs) -> length xs
+                                _ -> 0
+                        _ -> 0
+                required `shouldSatisfy` (> 1)
+                fileSigners `shouldBe` required + 1
   where
     shouldReturnProducers act expected = do
         actual <- act

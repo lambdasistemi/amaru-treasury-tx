@@ -18,14 +18,20 @@ built ADA disburse and checks three things about the @--bundle@ flag:
 -}
 module Amaru.Treasury.Cli.TxBuildBundleSpec (spec) where
 
-import Control.Exception (SomeException, fromException, try)
+import Control.Exception
+    ( SomeException
+    , fromException
+    , throwIO
+    , try
+    )
 import Control.Tracer (Tracer (..))
+import Data.Aeson qualified as A
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Base16 qualified as B16
 import Data.ByteString.Lazy qualified as BSL
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.Maybe (maybeToList)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -41,6 +47,7 @@ import Test.Hspec
     ( Spec
     , beforeAll
     , describe
+    , expectationFailure
     , it
     , shouldBe
     , shouldSatisfy
@@ -140,6 +147,13 @@ run Built{..} result withBundle =
                         (NetworkMagic 764_824_073)
                         bIntent
                         result
+        -- Only an exit is an outcome. Any other exception means the
+        -- emission broke, and the spec must fail on it.
+        exit <- case outcome of
+            Right () -> pure Nothing
+            Left e -> case fromException e of
+                Just code -> pure (Just code)
+                Nothing -> throwIO e
         rTrace <-
             fmap (T.unpack . T.replace (T.pack dir) "<dir>" . T.pack)
                 . reverse
@@ -150,9 +164,7 @@ run Built{..} result withBundle =
         pure
             Run
                 { rStderr = err
-                , rExit = case outcome of
-                    Left e -> fromException e
-                    Right () -> Nothing
+                , rExit = exit
                 , ..
                 }
 
@@ -203,12 +215,19 @@ spec = describe "tx-build --bundle (#528)" $
                                     ^. inputsTxBodyL
                                 )
                             )
-                    ls = filter (not . T.null) (T.lines (rStderr with))
-                rBundle with `shouldSatisfy` (/= Nothing)
+                    ls = T.lines (rStderr with)
+                    parsed = rBundle with >>= A.decodeStrict
+                -- exactly one line: no blank one is dropped
                 length ls `shouldBe` 1
-                head ls `shouldSatisfy` T.isInfixOf first
-                maybe "" TE.decodeUtf8 (rBundle with)
-                    `shouldSatisfy` T.isInfixOf "\"version\": 1"
+                rStderr with `shouldSatisfy` T.isSuffixOf "\n"
+                ls `shouldSatisfy` all (T.isInfixOf first)
+                -- version exactly 1, and no producers
+                case parsed of
+                    Just (A.Object o) -> do
+                        KeyMap.lookup "version" o
+                            `shouldBe` Just (A.Number 1)
+                        KeyMap.member "producers" o `shouldBe` False
+                    _ -> expectationFailure "bundle is not a JSON object"
 
         it "leaves no bundle after a failed validation" $ \b -> do
             let failing =

@@ -1,0 +1,228 @@
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE RecordWildCards #-}
+
+{- |
+Module      : Amaru.Treasury.Cli.TxBuildBundleSpec
+Description : What @tx-build --bundle@ adds, and what it must not touch
+License     : Apache-2.0
+
+Runs the real emission path of @tx-build@ ('emitBuildResult') over a
+built ADA disburse and checks three things about the @--bundle@ flag:
+
+* without it, and with it, the @--out@ bytes, the @--report@ bytes and
+  the trace are the same, and the bytes are the transaction that was
+  built;
+* a source that serves nothing gives a version 1 bundle and exactly one
+  stderr line naming the first reference not served;
+* a build that failed validation leaves no bundle.
+-}
+module Amaru.Treasury.Cli.TxBuildBundleSpec (spec) where
+
+import Control.Exception (SomeException, fromException, try)
+import Control.Tracer (Tracer (..))
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
+import Data.ByteString.Base16 qualified as B16
+import Data.ByteString.Lazy qualified as BSL
+import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (maybeToList)
+import Data.Set qualified as Set
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import GHC.IO.Handle (hDuplicate, hDuplicateTo)
+import Lens.Micro ((^.))
+import Ouroboros.Network.Magic (NetworkMagic (..))
+import System.Directory (doesFileExist)
+import System.Exit (ExitCode (..))
+import System.IO qualified as IO
+import System.IO.Temp (withSystemTempDirectory)
+import Test.Hspec
+    ( Spec
+    , beforeAll
+    , describe
+    , it
+    , shouldBe
+    , shouldSatisfy
+    )
+
+import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
+
+import Amaru.Treasury.Build
+    ( BuildResult (..)
+    , ScriptResult (..)
+    , runFromIntent
+    )
+import Amaru.Treasury.Build.Trace (BuildEvent)
+import Amaru.Treasury.Bundle
+    ( ProducerSource (..)
+    )
+import Amaru.Treasury.ChainContext (ChainContext (..))
+import Amaru.Treasury.ChainContext.Fixture
+    ( readSwapFixture
+    , toFrozenContext
+    )
+import Amaru.Treasury.Cli.TxBuild
+    ( BundleRequest (..)
+    , emitBuildResult
+    )
+import Amaru.Treasury.IntentJSON
+    ( SomeTreasuryIntent
+    , decodeTreasuryIntentFile
+    )
+import Amaru.Treasury.LedgerParse (txInToText)
+
+fixtureDir :: FilePath
+fixtureDir = "test/fixtures/disburse/ada"
+
+data Built = Built
+    { bIntent :: SomeTreasuryIntent
+    , bResult :: BuildResult
+    , bCtx :: ChainContext
+    }
+
+build :: IO Built
+build = do
+    parsed <- decodeTreasuryIntentFile (fixtureDir <> "/intent.json")
+    some <- either (fail . ("intent: " <>)) pure parsed
+    ctx <- toFrozenContext <$> readSwapFixture fixtureDir
+    result <- runFromIntent ctx some
+    pure Built{bIntent = some, bResult = result, bCtx = ctx}
+
+-- | What one run of 'emitBuildResult' left behind.
+data Run = Run
+    { rOut :: Maybe ByteString
+    , rReport :: Maybe ByteString
+    , rBundle :: Maybe ByteString
+    , rTrace :: [String]
+    , rStderr :: Text
+    , rExit :: Maybe ExitCode
+    }
+
+readIfExists :: FilePath -> IO (Maybe ByteString)
+readIfExists p = do
+    here <- doesFileExist p
+    if here then Just <$> BS.readFile p else pure Nothing
+
+{- | Run the real emission with stderr redirected to a file, the
+trace collected, and every output file read back.
+-}
+run
+    :: Built
+    -> BuildResult
+    -> Bool
+    -> IO Run
+run Built{..} result withBundle =
+    withSystemTempDirectory "tx-build-bundle" $ \dir -> do
+        let out = dir <> "/out.hex"
+            report = dir <> "/report.json"
+            bundle = dir <> "/bundle.json"
+            request =
+                BundleRequest
+                    { brqPath = bundle
+                    , brqSource = ProducerSource (\_ -> pure Nothing)
+                    , brqResolved = ccUtxos bCtx
+                    }
+        events <- newIORef []
+        let tracer =
+                Tracer
+                    ( \e ->
+                        modifyIORef' events (show (e :: BuildEvent) :)
+                    )
+        (outcome, err) <-
+            captureStderr $
+                try @SomeException $
+                    emitBuildResult
+                        tracer
+                        (if withBundle then Just request else Nothing)
+                        (Just out)
+                        (Just report)
+                        (NetworkMagic 764_824_073)
+                        bIntent
+                        result
+        rTrace <-
+            fmap (T.unpack . T.replace (T.pack dir) "<dir>" . T.pack)
+                . reverse
+                <$> readIORef events
+        rOut <- readIfExists out
+        rReport <- readIfExists report
+        rBundle <- readIfExists bundle
+        pure
+            Run
+                { rStderr = err
+                , rExit = case outcome of
+                    Left e -> fromException e
+                    Right () -> Nothing
+                , ..
+                }
+
+captureStderr :: IO a -> IO (a, Text)
+captureStderr act = do
+    withSystemTempDirectory "stderr" $ \dir -> do
+        let path = dir <> "/stderr"
+        h <- IO.openFile path IO.WriteMode
+        IO.hFlush IO.stderr
+        saved <- hDuplicate IO.stderr
+        hDuplicateTo h IO.stderr
+        r <- act
+        IO.hFlush IO.stderr
+        hDuplicateTo saved IO.stderr
+        IO.hClose saved
+        IO.hClose h
+        bytes <- BS.readFile path
+        pure (r, TE.decodeUtf8 bytes)
+
+spec :: Spec
+spec = describe "tx-build --bundle (#528)" $
+    beforeAll build $ do
+        it "leaves --out, --report and the trace as they are" $ \b -> do
+            without <- run b (bResult b) False
+            with <- run b (bResult b) True
+            let built =
+                    B16.encode (BSL.toStrict (brCborBytes (bResult b)))
+            rOut without `shouldBe` Just built
+            rOut with `shouldBe` rOut without
+            rReport with `shouldBe` rReport without
+            rReport without `shouldSatisfy` (/= Nothing)
+            rTrace with `shouldBe` rTrace without
+            rExit without `shouldBe` Nothing
+            rExit with `shouldBe` Nothing
+
+        it "writes nothing and says nothing without the flag" $ \b -> do
+            without <- run b (bResult b) False
+            rBundle without `shouldBe` Nothing
+            rStderr without `shouldBe` ""
+
+        it "writes version 1 and one stderr line when nothing is served" $
+            \b -> do
+                with <- run b (bResult b) True
+                let first =
+                        txInToText
+                            ( Set.findMin
+                                ( brFinalTxBody (bResult b)
+                                    ^. inputsTxBodyL
+                                )
+                            )
+                    ls = filter (not . T.null) (T.lines (rStderr with))
+                rBundle with `shouldSatisfy` (/= Nothing)
+                length ls `shouldBe` 1
+                head ls `shouldSatisfy` T.isInfixOf first
+                maybe "" TE.decodeUtf8 (rBundle with)
+                    `shouldSatisfy` T.isInfixOf "\"version\": 1"
+
+        it "leaves no bundle after a failed validation" $ \b -> do
+            let failing =
+                    (bResult b)
+                        { brScriptResults =
+                            [ r{srOutcome = Left "mutated"}
+                            | r <- brScriptResults (bResult b)
+                            ]
+                        }
+            -- the control: a script result to fail must exist
+            brScriptResults (bResult b) `shouldSatisfy` (not . null)
+            bad <- run b failing True
+            rExit bad `shouldBe` Just (ExitFailure 1)
+            rBundle bad `shouldBe` Nothing
+            good <- run b (bResult b) True
+            rBundle good `shouldSatisfy` (/= Nothing)

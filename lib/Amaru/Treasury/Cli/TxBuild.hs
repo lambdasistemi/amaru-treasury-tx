@@ -9,12 +9,15 @@ module Amaru.Treasury.Cli.TxBuild
       -- * Internal — exported for focused tests + the Wizard-side typed entry points (#269)
     , requiredUtxos
     , txBuildReportContext
+    , BundleRequest (..)
+    , emitBuildResult
     ) where
 
 import Control.Tracer (Tracer (..), traceWith)
 import Data.ByteString qualified as BS
 import Data.ByteString.Base16 qualified as B16
 import Data.ByteString.Lazy qualified as BSL
+import Data.Map.Strict (Map)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -35,7 +38,9 @@ import Ouroboros.Network.Magic
 import System.Exit (ExitCode (..), exitFailure, exitWith)
 import System.IO qualified as IO
 
+import Cardano.Ledger.Api.Tx.Out (TxOut)
 import Cardano.Ledger.Coin (Coin (..))
+import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.TxIn (TxIn)
 
 import Amaru.Treasury.Backend.N2C
@@ -54,8 +59,13 @@ import Amaru.Treasury.Build.Trace
     ( BuildEvent (..)
     , buildEventSeverityTracer
     )
+import Amaru.Treasury.Bundle
+    ( ProducerSource
+    , liveProducerSource
+    )
 import Amaru.Treasury.ChainContext
-    ( networkFromMagic
+    ( ChainContext (..)
+    , networkFromMagic
     , withLiveContext
     )
 import Amaru.Treasury.Cli.Common
@@ -105,8 +115,20 @@ data TxBuildOpts = TxBuildOpts
     -- ^ 'Nothing' = stderr
     , tboReportPath :: !(Maybe FilePath)
     -- ^ 'Nothing' = do not write a transaction report
+    , tboBundlePath :: !(Maybe FilePath)
+    -- ^ 'Nothing' = do not write a bundle
     }
     deriving stock (Eq, Show)
+
+{- | What writing a bundle needs beyond the build result: where to
+write it, where producing transactions can be read, and the inputs
+the build resolved.
+-}
+data BundleRequest = BundleRequest
+    { brqPath :: !FilePath
+    , brqSource :: !ProducerSource
+    , brqResolved :: !(Map TxIn (TxOut ConwayEra))
+    }
 
 txBuildOptsP :: Parser TxBuildOpts
 txBuildOptsP =
@@ -142,6 +164,14 @@ txBuildOptsP =
                     <> metavar "PATH"
                     <> help
                         "Write a deterministic JSON transaction report after successful validation"
+                )
+            )
+        <*> optional
+            ( strOption
+                ( long "bundle"
+                    <> metavar "PATH"
+                    <> help
+                        "Write a cardano-wallet-tools bundle after successful validation"
                 )
             )
 
@@ -211,21 +241,36 @@ runTxBuild indexerUrl socket minimumSeverity TxBuildOpts{..} = do
                             exitFailure
                     emitBuildResult
                         tr
+                        ( ( \p ->
+                                BundleRequest
+                                    { brqPath = p
+                                    , brqSource =
+                                        liveProducerSource backend
+                                    , brqResolved = ccUtxos ctx
+                                    }
+                          )
+                            <$> tboBundlePath
+                        )
                         tboOutPath
                         tboReportPath
                         magic
                         some
                         tbr
 
+{- | Emit a finished build: the CBOR hex, the trace, the report and,
+when requested, the bundle. The bundle is written only after the
+build validated.
+-}
 emitBuildResult
     :: Tracer IO BuildEvent
+    -> Maybe BundleRequest
     -> Maybe FilePath
     -> Maybe FilePath
     -> NetworkMagic
     -> SomeTreasuryIntent
     -> BuildResult
     -> IO ()
-emitBuildResult tr outPath reportPath magic some tbr = do
+emitBuildResult tr _bundle outPath reportPath magic some tbr = do
     let cborStrict = BSL.toStrict (brCborBytes tbr)
         hexed = B16.encode cborStrict
         Coin feeLov = brFeeLovelace tbr

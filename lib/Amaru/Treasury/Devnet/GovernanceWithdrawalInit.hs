@@ -1241,6 +1241,7 @@ buildWithdrawalTransaction
                                 ( governanceWithdrawalInitReportJsonPath
                                     dgwicRunDir
                                 )
+                        , TxBuild.tboBundlePath = Nothing
                         }
         case buildExit of
             Left exitCode -> do

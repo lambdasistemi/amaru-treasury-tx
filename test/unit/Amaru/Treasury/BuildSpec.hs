@@ -260,6 +260,18 @@ spec = describe "Amaru.Treasury.Build" $ do
                         , tboOutPath = Just "tx.cbor"
                         , tboLog = Just "build.log"
                         , tboReportPath = Just "tx-report.json"
+                        , tboBundlePath = Nothing
+                        }
+
+        it "accepts an optional bundle path" $
+            parseTxBuild ["--bundle", "bundle.json"]
+                `shouldBe` Right
+                    TxBuildOpts
+                        { tboIntentPath = Nothing
+                        , tboOutPath = Nothing
+                        , tboLog = Nothing
+                        , tboReportPath = Nothing
+                        , tboBundlePath = Just "bundle.json"
                         }
 
         it "accepts report stdout alias" $
@@ -270,6 +282,7 @@ spec = describe "Amaru.Treasury.Build" $ do
                         , tboOutPath = Nothing
                         , tboLog = Nothing
                         , tboReportPath = Just "-"
+                        , tboBundlePath = Nothing
                         }
 
         it "preserves no-report defaults" $
@@ -280,6 +293,7 @@ spec = describe "Amaru.Treasury.Build" $ do
                         , tboOutPath = Nothing
                         , tboLog = Nothing
                         , tboReportPath = Nothing
+                        , tboBundlePath = Nothing
                         }
 
     describe "report write traces" $ do

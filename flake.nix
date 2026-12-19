@@ -105,6 +105,16 @@
         "github:lambdasistemi/browser-json-tree/970657fd515259d8ba745fbb82a3a43fc9531b08";
       flake = false;
     };
+
+    # cardano-wallet-tools: `cwt`, the reader of the bundles
+    # `tx-build --bundle` writes (#528). Used only by the `bundle-cwt`
+    # check and the `bundle-devnet-smoke` app, never linked into the
+    # shipped binary. Pinned at 608e0f6 (the bundle format this writer
+    # targets); bump after cardano-wallet-tools#43.
+    cardano-wallet-tools = {
+      url =
+        "github:lambdasistemi/cardano-wallet-tools/608e0f6666667c6d9158b86bb945f80036b84a73";
+    };
   };
 
   outputs = inputs@{ self, nixpkgs, lintNixpkgs, flake-parts
@@ -284,6 +294,7 @@
             inherit pkgs components lintPkgs
               treasuryMetadata recentTxs buildIdentity
               frontend image rdfRuntimeInputs;
+            cwt = inputs.cardano-wallet-tools.packages.${system}.cwt;
             src = ./.;
           };
           checkApps = import ./nix/apps.nix { inherit pkgs checks; };

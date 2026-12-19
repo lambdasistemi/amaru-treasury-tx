@@ -40,7 +40,7 @@ import Data.Text.Encoding qualified as TE
 import GHC.IO.Handle (hDuplicate, hDuplicateTo)
 import Lens.Micro ((^.))
 import Ouroboros.Network.Magic (NetworkMagic (..))
-import System.Directory (doesFileExist)
+import System.Directory (doesFileExist, withCurrentDirectory)
 import System.Exit (ExitCode (..))
 import System.IO qualified as IO
 import System.IO.Temp (withSystemTempDirectory)
@@ -276,4 +276,19 @@ spec = describe "tx-build --bundle (#528)" $
                         rOut clash `shouldBe` Nothing
                         rReport clash `shouldBe` Nothing
                         rBundle clash `shouldBe` Nothing
+                        rStderr clash `shouldSatisfy` T.isInfixOf "--bundle"
+
+        -- --out "-" is a file named "-" (only --report reads it as
+        -- standard output), so a bundle at "./-" is the same file.
+        it "is refused when --out is the file named - and the bundle is ./-" $
+            \b ->
+                withSystemTempDirectory "tx-build-cwd" $ \cwd ->
+                    withCurrentDirectory cwd $ do
+                        clash <-
+                            runAt b (bResult b) True $ \dir ->
+                                ("-", dir <> "/r.json", "./-")
+                        rExit clash `shouldBe` Just (ExitFailure 1)
+                        rOut clash `shouldBe` Nothing
+                        rBundle clash `shouldBe` Nothing
+                        rReport clash `shouldBe` Nothing
                         rStderr clash `shouldSatisfy` T.isInfixOf "--bundle"

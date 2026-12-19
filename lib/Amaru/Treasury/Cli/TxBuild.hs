@@ -371,14 +371,15 @@ emitBuildResult tr bundle outPath reportPath magic some tbr = do
 {- | Refuse a --bundle path that names the same file as --out or
 --report, before anything is written: the bundle would overwrite the
 unsigned transaction hex or the report. Paths are compared once
-resolved; '-' is standard output, not a file.
+resolved. Only --report reads '-' as standard output; for --out it
+is a file named '-'.
 -}
 refuseOutputClash
     :: Maybe FilePath -> Maybe FilePath -> FilePath -> IO ()
 refuseOutputClash outPath reportPath bundlePath = do
     bundleFile <- canonicalizePath bundlePath
-    forM_ [("--out", outPath), ("--report", reportPath)] $ \(flag, mp) ->
-        forM_ (mp >>= notStdout) $ \p -> do
+    forM_ [("--out", outPath), ("--report", reportPath >>= notStdout)] $ \(flag, mp) ->
+        forM_ mp $ \p -> do
             file <- canonicalizePath p
             when (file == bundleFile) $ do
                 TIO.hPutStrLn IO.stderr $
@@ -388,6 +389,7 @@ refuseOutputClash outPath reportPath bundlePath = do
                         <> T.pack bundlePath
                 exitFailure
   where
+    -- only --report treats "-" as standard output; --out "-" is a file
     notStdout p = if p == "-" then Nothing else Just p
 
 magicFromIntent :: Tracer IO BuildEvent -> Text -> IO NetworkMagic

@@ -2538,8 +2538,9 @@ bundle_phase() {
         2>"$phase_dir/partial.submit.err"; then
         die "bundle: the node accepted the transaction without the fee wallet witness"
     fi
-    [[ -s "$phase_dir/partial.submit.err" ]] \
-        || die "bundle: the refusal left no diagnostic"
+    # the node names the missing witness, not some other failure
+    grep -q MissingVKeyWitnesses "$phase_dir/partial.submit.err" \
+        || die "bundle: refused for another reason: $(cat "$phase_dir/partial.submit.err")"
     log "bundle: refused as expected: $(head -c 400 "$phase_dir/partial.submit.err" | tr '\n' ' ')"
 
     local signed="$phase_dir/bundle.signed.cbor.hex"

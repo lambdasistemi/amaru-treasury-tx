@@ -76,7 +76,6 @@ import Amaru.Treasury.Bundle
     , BundleTx (..)
     , ProducerSource (..)
     , Producers (..)
-    , ServedProducer (..)
     , bundleVersion
     , collectProducers
     , encodeBundle

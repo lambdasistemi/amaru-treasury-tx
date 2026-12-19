@@ -18,6 +18,8 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Base16 qualified as B16
 import Data.ByteString.Lazy qualified as BSL
 import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (maybeToList)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -61,7 +63,13 @@ import Amaru.Treasury.Build.Trace
     )
 import Amaru.Treasury.Bundle
     ( ProducerSource
+    , Producers (..)
+    , collectProducers
+    , encodeBundle
     , liveProducerSource
+    , renderBundle
+    , renderBundleError
+    , renderNotServedLine
     )
 import Amaru.Treasury.ChainContext
     ( ChainContext (..)
@@ -270,7 +278,7 @@ emitBuildResult
     -> SomeTreasuryIntent
     -> BuildResult
     -> IO ()
-emitBuildResult tr _bundle outPath reportPath magic some tbr = do
+emitBuildResult tr bundle outPath reportPath magic some tbr = do
     let cborStrict = BSL.toStrict (brCborBytes tbr)
         hexed = B16.encode cborStrict
         Coin feeLov = brFeeLovelace tbr
@@ -346,6 +354,7 @@ emitBuildResult tr _bundle outPath reportPath magic some tbr = do
                                             }
                                 }
                     writeBuildReportOrExit tr path output
+            mapM_ (writeBundleFile magic some tbr) bundle
         else do
             traceWith tr BuildEventValidationFailed
             writeFailureReport
@@ -577,3 +586,44 @@ genericRequiredUtxos intent = do
                    , treasuryRef
                    , registryRef
                    ]
+
+{- | Write the bundle for a build that validated.
+
+The producers come from the request's source. When one reference is
+not served the bundle is version 1 and one line on stderr names the
+first reference not served. An input the build did not resolve stops
+the command before any bundle exists.
+-}
+writeBundleFile
+    :: NetworkMagic
+    -> SomeTreasuryIntent
+    -> BuildResult
+    -> BundleRequest
+    -> IO ()
+writeBundleFile magic some tbr BundleRequest{..} = do
+    producers <-
+        collectProducers brqSource (brFinalTxBody tbr)
+    let resolved =
+            Map.fromList
+                ( brWalletInputs tbr
+                    ++ brTreasuryInputs tbr
+                    ++ maybeToList (brCollateralInput tbr)
+                )
+                <> brqResolved
+    case renderBundle
+        magic
+        some
+        (BSL.toStrict (brCborBytes tbr))
+        resolved
+        producers of
+        Left err -> do
+            TIO.hPutStrLn IO.stderr $
+                "bundle: " <> renderBundleError err
+            exitFailure
+        Right bundle -> do
+            BS.writeFile brqPath (encodeBundle bundle)
+            case producers of
+                NotServed ref ->
+                    TIO.hPutStrLn IO.stderr $
+                        renderNotServedLine ref
+                Served _ -> pure ()

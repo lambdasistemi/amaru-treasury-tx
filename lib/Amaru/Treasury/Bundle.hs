@@ -1,4 +1,6 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE RecordWildCards #-}
 
 {- |
 Module      : Amaru.Treasury.Bundle
@@ -41,21 +43,73 @@ module Amaru.Treasury.Bundle
     , encodeBundle
     ) where
 
-import Data.ByteString (ByteString)
-import Data.Map.Strict (Map)
-import Data.Text (Text)
-import Data.Word (Word32, Word64)
-import Ouroboros.Network.Magic (NetworkMagic)
-
-import Cardano.Ledger.Api.Tx.Out (TxOut)
-import Cardano.Ledger.BaseTypes (Network)
+import Cardano.Crypto.Hash.Class (hashToBytes)
+import Cardano.Ledger.Address (Addr (..), serialiseAddr)
+import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
+import Cardano.Ledger.Api.Tx (txIdTx)
+import Cardano.Ledger.Api.Tx.Body
+    ( collateralInputsTxBodyL
+    , inputsTxBodyL
+    , referenceInputsTxBodyL
+    , reqSignerHashesTxBodyL
+    , vldtTxBodyL
+    )
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL)
+import Cardano.Ledger.BaseTypes
+    ( Network (..)
+    , StrictMaybe (..)
+    )
+import Cardano.Ledger.Binary (decCBOR, decodeFullAnnotator)
 import Cardano.Ledger.Conway (ConwayEra)
-import Cardano.Ledger.Core (TopTx, TxBody)
-import Cardano.Ledger.TxIn (TxId, TxIn)
+import Cardano.Ledger.Core
+    ( TopTx
+    , TxBody
+    , bodyTxL
+    , eraProtVerLow
+    )
+import Cardano.Ledger.Credential
+    ( Credential (..)
+    , StakeReference (..)
+    )
+import Cardano.Ledger.Hashes (extractHash)
+import Cardano.Ledger.Keys (coerceKeyRole)
+import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Provider (Provider)
+import Cardano.Slotting.Slot (SlotNo (..))
 import Cardano.Tx.Ledger (ConwayTx)
+import Codec.Binary.Bech32 qualified as Bech32
+import Data.Aeson (ToJSON (..), object, (.=))
+import Data.Aeson.Encode.Pretty
+    ( Config (..)
+    , Indent (Spaces)
+    , NumberFormat (Generic)
+    , defConfig
+    , encodePretty'
+    , keyOrder
+    )
+import Data.ByteString (ByteString)
+import Data.ByteString.Base16 qualified as B16
+import Data.ByteString.Lazy qualified as BSL
+import Data.List (nub)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Data.Word (Word32, Word64)
+import Lens.Micro ((^.))
+import Ouroboros.Network.Magic (NetworkMagic (..))
 
-import Amaru.Treasury.IntentJSON (SomeTreasuryIntent)
+import Amaru.Treasury.ChainContext (networkFromMagic)
+import Amaru.Treasury.IntentJSON
+    ( RationaleJSON (..)
+    , SomeTreasuryIntent (..)
+    , TreasuryIntent (..)
+    , rationaleDescriptionLines
+    , rationaleJustificationLines
+    )
+import Amaru.Treasury.LedgerParse (txInToText)
 
 -- | A text envelope: the @type@, @description@ and @cborHex@ keys.
 data BundleEnvelope = BundleEnvelope
@@ -96,7 +150,9 @@ data Bundle = Bundle
 
 -- | @1@, or @2@ when the bundle carries producers.
 bundleVersion :: Bundle -> Int
-bundleVersion = notImplemented
+bundleVersion bundle = case bndProducers bundle of
+    Nothing -> 1
+    Just _ -> 2
 
 {- | Where a producing transaction can be read: one lookup from a
 transaction id to the bytes served for it, or 'Nothing' when it is
@@ -120,23 +176,55 @@ data Producers
     deriving stock (Eq, Show)
 
 {- | Ask the source for the transaction producing every spending,
-collateral and reference input of the body.
+collateral and reference input of the body, once per producing
+transaction.
+
+Bytes the source serves are taken only when they decode to a
+transaction whose id is the one asked for; anything else counts as
+not served, so a bundle never carries a producer cwt would refuse.
 -}
 collectProducers
     :: ProducerSource
     -> TxBody TopTx ConwayEra
     -> IO Producers
-collectProducers = notImplemented
+collectProducers (ProducerSource look) body =
+    go [] Set.empty references
+  where
+    references =
+        Set.toList (body ^. inputsTxBodyL)
+            ++ Set.toList (body ^. collateralInputsTxBodyL)
+            ++ Set.toList (body ^. referenceInputsTxBodyL)
+    go acc _ [] = pure (Served (reverse acc))
+    go acc seen (ref@(TxIn txId _) : rest)
+        | txId `Set.member` seen = go acc seen rest
+        | otherwise = do
+            served <- look txId
+            case served of
+                Just bytes
+                    | carries txId bytes ->
+                        go
+                            (ServedProducer txId bytes : acc)
+                            (Set.insert txId seen)
+                            rest
+                _ -> pure (NotServed ref)
+    carries txId bytes =
+        either (const False) ((== txId) . txIdTx) $
+            decodeBundleTx bytes
 
 {- | The producer source @tx-build@ composes from the node and the
-indexer it already uses. Neither serves transactions today.
+indexer it already uses. Neither serves transactions today (the node
+protocol it speaks has no transaction lookup, and the indexer holds
+UTxOs and treasury summaries), so this source serves nothing and a
+live build writes a version 1 bundle.
 -}
 liveProducerSource :: Provider IO -> ProducerSource
-liveProducerSource = notImplemented
+liveProducerSource _ = ProducerSource (\_ -> pure Nothing)
 
 -- | The one stderr line naming the first reference not served.
 renderNotServedLine :: TxIn -> Text
-renderNotServedLine = notImplemented
+renderNotServedLine ref =
+    "bundle: version 1 written, no producing transaction served for "
+        <> txInToText ref
 
 -- | Why a bundle could not be written.
 data BundleError
@@ -146,16 +234,33 @@ data BundleError
     deriving stock (Eq, Show)
 
 renderBundleError :: BundleError -> Text
-renderBundleError = notImplemented
+renderBundleError = \case
+    BundleDecodeTx err ->
+        "cannot decode the built transaction: " <> err
+    BundleUnresolvedInput ref ->
+        "input "
+            <> txInToText ref
+            <> " is not resolved: its signer cannot be named"
+    BundleByronInput ref ->
+        "input "
+            <> txInToText ref
+            <> " is held at a Byron address: no bundle signer"
 
 -- | Decode the transaction bytes @tx-build@ wrote.
 decodeBundleTx :: ByteString -> Either BundleError ConwayTx
-decodeBundleTx = notImplemented
+decodeBundleTx bytes =
+    either (Left . BundleDecodeTx . T.pack . show) Right $
+        decodeFullAnnotator
+            (eraProtVerLow @ConwayEra)
+            "ConwayTx"
+            decCBOR
+            (BSL.fromStrict bytes)
 
 {- | Build the bundle for the transaction @tx-build@ wrote.
 
-The signer set and the producers are inputs: the signers come from
-the resolved inputs, the producers from 'collectProducers'.
+The signer set comes from the resolved inputs; the producers are an
+input, from 'collectProducers': 'Served' makes a version 2 bundle,
+'NotServed' a version 1 one.
 -}
 renderBundle
     :: NetworkMagic
@@ -164,22 +269,162 @@ renderBundle
     -> Map TxIn (TxOut ConwayEra)
     -> Producers
     -> Either BundleError Bundle
-renderBundle = notImplemented
+renderBundle magic (SomeTreasuryIntent _ intent) bytes resolved producers = do
+    tx <- decodeBundleTx bytes
+    let body = tx ^. bodyTxL
+    signers <-
+        bundleSigners (networkFromMagic magic) body resolved
+    pure
+        Bundle
+            { bndCommand = "amaru-treasury-tx tx-build"
+            , bndNetworkMagic = unNetworkMagic magic
+            , bndSigners = signers
+            , bndTransaction =
+                BundleTx
+                    { btIdentity = txIdHex (txIdTx tx)
+                    , btEnvelope =
+                        BundleEnvelope
+                            "Unwitnessed Tx ConwayEra"
+                            "Ledger Cddl Format"
+                            (hexText bytes)
+                    , btDeadline = case body ^. vldtTxBodyL of
+                        ValidityInterval _ (SJust (SlotNo s)) ->
+                            Just s
+                        _ -> Nothing
+                    , btEffects = effects (tiRationale intent)
+                    }
+            , bndProducers = case producers of
+                NotServed _ -> Nothing
+                Served served ->
+                    Just
+                        [ BundleProducer
+                            (txIdHex txId)
+                            ( BundleEnvelope
+                                "Tx ConwayEra"
+                                "Ledger Cddl Format"
+                                (hexText producer)
+                            )
+                        | ServedProducer txId producer <- served
+                        ]
+            }
+  where
+    effects rationale =
+        filter (not . T.null) . fmap oneLine $
+            rjLabel rationale
+                : rationaleDescriptionLines rationale
+                ++ rationaleJustificationLines rationale
+    oneLine = T.unwords . T.words
 
 {- | One enterprise address per payment key that must sign: every
 required signer of the body and the key-hash payment credential of
-every spent or collateral input.
+every spent or collateral input, in that order, without duplicates.
+Script-held inputs add no signer. An input the map does not resolve,
+or one held at a Byron address, is an error: the list is never
+silently shorter than the transaction needs.
 -}
 bundleSigners
     :: Network
     -> TxBody TopTx ConwayEra
     -> Map TxIn (TxOut ConwayEra)
     -> Either BundleError [Text]
-bundleSigners = notImplemented
+bundleSigners network body resolved = do
+    held <-
+        traverse keyOf $
+            Set.toList (body ^. inputsTxBodyL)
+                ++ Set.toList (body ^. collateralInputsTxBodyL)
+    pure . fmap enterprise . nub $
+        required ++ concat held
+  where
+    required =
+        [ coerceKeyRole key
+        | key <- Set.toList (body ^. reqSignerHashesTxBodyL)
+        ]
+    keyOf ref = case Map.lookup ref resolved of
+        Nothing -> Left (BundleUnresolvedInput ref)
+        Just out -> case out ^. addrTxOutL of
+            Addr _ (KeyHashObj key) _ -> Right [key]
+            Addr _ (ScriptHashObj _) _ -> Right []
+            AddrBootstrap _ -> Left (BundleByronInput ref)
+    enterprise key =
+        Bech32.encodeLenient
+            ( either (error . show) id $
+                Bech32.humanReadablePartFromText
+                    ( case network of
+                        Mainnet -> "addr"
+                        Testnet -> "addr_test"
+                    )
+            )
+            ( Bech32.dataPartFromBytes . serialiseAddr $
+                Addr network (KeyHashObj key) StakeRefNull
+            )
 
 -- | The JSON bytes of the bundle file.
 encodeBundle :: Bundle -> ByteString
-encodeBundle = notImplemented
+encodeBundle =
+    BSL.toStrict . encodePretty' config . toJSON
+  where
+    config =
+        defConfig
+            { confIndent = Spaces 2
+            , confNumFormat = Generic
+            , confTrailingNewline = True
+            , confCompare =
+                keyOrder
+                    [ "version"
+                    , "command"
+                    , "networkMagic"
+                    , "signers"
+                    , "transactions"
+                    , "producers"
+                    , "identity"
+                    , "envelope"
+                    , "deadline"
+                    , "effects"
+                    , "type"
+                    , "description"
+                    , "cborHex"
+                    ]
+            }
 
-notImplemented :: a
-notImplemented = error "Amaru.Treasury.Bundle: not implemented"
+instance ToJSON BundleEnvelope where
+    toJSON BundleEnvelope{..} =
+        object
+            [ "type" .= beType
+            , "description" .= beDescription
+            , "cborHex" .= beCborHex
+            ]
+
+instance ToJSON BundleTx where
+    toJSON BundleTx{..} =
+        object
+            [ "identity" .= btIdentity
+            , "envelope" .= btEnvelope
+            , "deadline" .= btDeadline
+            , "effects" .= btEffects
+            ]
+
+instance ToJSON BundleProducer where
+    toJSON BundleProducer{..} =
+        object
+            [ "identity" .= bpIdentity
+            , "envelope" .= bpEnvelope
+            ]
+
+instance ToJSON Bundle where
+    toJSON bundle@Bundle{..} =
+        object $
+            [ "version" .= bundleVersion bundle
+            , "command" .= bndCommand
+            , "networkMagic" .= bndNetworkMagic
+            , "signers" .= bndSigners
+            , "transactions" .= [bndTransaction]
+            ]
+                ++ [ "producers" .= producers
+                   | Just producers <- [bndProducers]
+                   ]
+
+txIdHex :: TxId -> Text
+txIdHex (TxId h) = hexText (hashToBytes (extractHash h))
+
+hexText :: ByteString -> Text
+hexText = TE.decodeUtf8 . B16.encode

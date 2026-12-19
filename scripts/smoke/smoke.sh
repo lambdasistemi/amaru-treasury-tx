@@ -2469,44 +2469,80 @@ bundle_phase() {
         || die "bundle: cwt bundle check refused the bundle"
 
     # Every signer in the bundle must be one of the keys this smoke
-    # holds; the address cwt derives from a key is the join.
+    # holds, sealed into a cwt age vault: `cwt sign` signs from the
+    # vault, never from a plaintext key. The address cwt derives from a
+    # vault is the join.
+    local vault_pass="$phase_dir/cwt.passphrase"
+    printf 'cli-smoke-bundle' >"$vault_pass"
+    chmod 0600 "$vault_pass"
+    local vault_dir="$phase_dir/vaults"
+    mkdir -p "$vault_dir"
+    local fee_wallet_signer=""
     local -A key_of_signer=()
-    local skey
-    for skey in "$CLI_SMOKE_FUNDING_SKEY" "$CLI_SMOKE_VOTER_SKEY"; do
-        key_of_signer["$("$cwt_exe" address \
+    local skey vault name
+    for name in funding voter; do
+        case "$name" in
+            funding) skey=$CLI_SMOKE_FUNDING_SKEY ;;
+            voter) skey=$CLI_SMOKE_VOTER_SKEY ;;
+        esac
+        vault="$vault_dir/$name.vault.age"
+        local seal_status=0
+        exec 9<"$vault_pass"
+        "$cwt_exe" seal \
             --signing-key "$skey" \
-            --network-magic "$CLI_SMOKE_NETWORK_MAGIC")"]=$skey
+            --out "$vault" \
+            --work-factor 1 \
+            --passphrase-fd 9 \
+            || seal_status=$?
+        exec 9<&-
+        [[ "$seal_status" -eq 0 ]] \
+            || die "bundle: cwt seal failed for the $name key"
+        local derived=""
+        local address_status=0
+        exec 9<"$vault_pass"
+        derived=$("$cwt_exe" address \
+            --signing-key-vault "$vault" \
+            --passphrase-fd 9 \
+            --network-magic "$CLI_SMOKE_NETWORK_MAGIC") \
+            || address_status=$?
+        exec 9<&-
+        [[ "$address_status" -eq 0 && -n "$derived" ]] \
+            || die "bundle: cwt address failed for the $name vault"
+        key_of_signer["$derived"]=$vault
+        [[ "$name" == funding ]] && fee_wallet_signer=$derived
     done
-    local fee_wallet_signer
-    fee_wallet_signer=$("$cwt_exe" address \
-        --signing-key "$CLI_SMOKE_FUNDING_SKEY" \
-        --network-magic "$CLI_SMOKE_NETWORK_MAGIC") \
-        || die "bundle: cwt address failed"
     # The fee wallet funds and collateralises the build: it must be a
     # signer. cwt bundle check cannot see it missing.
     jq -e --arg a "$fee_wallet_signer" '.signers | index($a) != null' \
         "$bundle" >/dev/null \
         || die "bundle: the fee wallet $fee_wallet_signer is not a signer"
 
-    # One witness per signer, each into its own directory.
+    # One witness per signer, signed from its vault, each into its own
+    # directory.
     local signer
-    local witness_of_fee_wallet=""
     local witness_args=()
     local other_args=()
     local index=0
     while IFS= read -r signer; do
-        skey=${key_of_signer[$signer]:-}
-        [[ -n "$skey" ]] \
-            || die "bundle: no key held for signer $signer"
+        vault=${key_of_signer[$signer]:-}
+        [[ -n "$vault" ]] \
+            || die "bundle: no vault held for signer $signer"
         local wdir="$phase_dir/witnesses-$index"
         mkdir -p "$wdir"
-        log "bundle: cwt sign ($signer)"
-        "$cwt_exe" sign "$bundle" \
-            --signing-key "$skey" \
-            --network-magic "$CLI_SMOKE_NETWORK_MAGIC" \
-            --out "$wdir" \
-            >"$wdir/sign.out" 2>"$wdir/sign.err" \
-            || die "bundle: cwt sign failed (see $wdir/sign.err)"
+        log "bundle: cwt sign from vault ($signer)"
+        {
+            exec 9<"$vault_pass"
+            local sign_status=0
+            "$cwt_exe" sign "$bundle" \
+                --signing-key-vault "$vault" \
+                --passphrase-fd 9 \
+                --network-magic "$CLI_SMOKE_NETWORK_MAGIC" \
+                --out "$wdir" \
+                >"$wdir/sign.out" 2>"$wdir/sign.err" \
+                || sign_status=$?
+            exec 9<&-
+            [[ "$sign_status" -eq 0 ]]
+        } || die "bundle: cwt sign failed (see $wdir/sign.err)"
         [[ "$(find "$wdir" -name '*.witness' | wc -l)" == "1" ]] \
             || die "bundle: expected one witness file in $wdir"
         [[ -f "$wdir/$txid.witness" ]] \

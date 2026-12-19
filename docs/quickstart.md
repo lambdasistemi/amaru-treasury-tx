@@ -441,11 +441,25 @@ intent's rationale, and one enterprise address for every payment key
 that must sign: the required signers of the body, plus the key of every
 spent and collateral input held at a key-hash address. An input the
 build did not resolve stops the command with no bundle, never a shorter
-signer list. A failed build or validation writes no bundle, and without
-`--bundle` the command is unchanged.
+signer list. A `--bundle` path that names the same file as `--out` or
+`--report` is refused before anything is written. A failed build or
+validation writes no bundle, and without `--bundle` the command is
+unchanged.
 
-Attach the witnesses with `attach-witness` as in section 8; each witness
-file is named after the transaction identity.
+Each witness file is named after the transaction identity and holds a
+text envelope (`type`, `description`, `cborHex`). `attach-witness`
+takes the bare witness hex, which is the envelope's `cborHex`:
+
+```bash
+amaru-treasury-tx attach-witness --tx unsigned.cbor.hex \
+  --witness "$(jq -r .cborHex witnesses-1/<txid>.witness)" \
+  --witness "$(jq -r .cborHex witnesses-2/<txid>.witness)" \
+  --out signed.cbor.hex
+```
+
+Give one `--witness` for every signer in the bundle; the transaction is
+refused by the node if the fee wallet's witness is missing, which
+`cwt bundle check` cannot detect.
 
 **Version 1 for now.** A version 2 bundle also carries the complete
 transactions that produced every spent, collateral and reference input,

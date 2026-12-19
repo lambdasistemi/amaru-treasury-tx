@@ -155,6 +155,26 @@ jobs:
         working-directory: checkout
         run: nix run --quiet .#treasury-swap-via-coordinator-smoke
 
+  bundle-devnet:
+    name: tx-build bundle round trip (devnet)
+    needs: build-gate
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          clean: false
+          path: checkout
+      - uses: cachix/cachix-action@v17
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      # #528 — `tx-build --bundle` -> `cwt sign` per signer ->
+      # `attach-witness` -> `submit` on a booted devnet, with the
+      # fee-wallet negative control. The live bundle must be version 1.
+      - name: Run bundle devnet smoke
+        working-directory: checkout
+        run: nix run --quiet .#bundle-devnet-smoke
+
   dep-graph-drift:
     name: Dependency graph up to date
     if: github.event_name == 'pull_request'

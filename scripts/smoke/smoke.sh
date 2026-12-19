@@ -57,7 +57,7 @@ Options:
                              skips DevNet bring-up and trusts CARDANO_NODE_SOCKET_PATH.
   --phase <name>             scaffold | preflight | vault-preflight | registry-stake |
                              governance | disburse | multidest-disburse |
-                             reorganize | rerate | full
+                             reorganize | rerate | bundle | full
                              (default: scaffold).
   --timeout-seconds <int>    Per-phase polling timeout in seconds (default: 900).
   --force                    Allow a non-empty existing --run-dir.
@@ -119,6 +119,13 @@ preflight_for_phase() {
             require_tool jq
             require_tool cabal
             require_tool tr
+            ;;
+        bundle)
+            # #528: the amaru-treasury-tx and cwt binaries come from the
+            # environment (AMARU_TREASURY_TX_EXE, CWT_EXE) or the PATH.
+            require_tool jq
+            require_tool tr
+            require_tool "${CWT_EXE:-cwt}"
             ;;
         *)
             die "unknown phase: $phase (try --help)"
@@ -2328,6 +2335,271 @@ create_run_dir() {
     printf '%s\n' "$run_dir"
 }
 
+# #528 — tx-build --bundle -> cwt sign -> attach-witness -> submit, on the
+# same DevNet disburse the `disburse` phase proves.
+#
+# A live build serves no producing transactions (the node and the indexer
+# serve none), so the bundle must be version 1 and tx-build must say so on
+# stderr in exactly one line naming the first reference not served.
+# Everything cwt signs is read from the bundle, and the signer set is
+# compared with the address cwt itself derives from the funding key.
+bundle_phase() {
+    local run_dir=$1
+    local timeout_seconds=$2
+    local phase_dir="$run_dir/phases/bundle"
+    mkdir -p "$phase_dir"
+
+    governance_phase "$run_dir" "$timeout_seconds"
+
+    require_env CARDANO_NODE_SOCKET_PATH
+    require_env CLI_SMOKE_NETWORK_MAGIC
+    require_env CLI_SMOKE_FUNDING_ADDR
+    require_env CLI_SMOKE_FUNDING_SKEY
+    require_env CLI_SMOKE_BENEFICIARY_ADDR
+    require_file "funding signing key" "$CLI_SMOKE_FUNDING_SKEY"
+
+    AMARU_EXE=$(resolve_amaru_exe)
+    local cwt_exe=${CWT_EXE:-cwt}
+    log "bundle: using $AMARU_EXE and $cwt_exe"
+
+    local registry_json="$run_dir/registry-init/registry.json"
+    local materialized_json="$run_dir/governance-withdrawal-init/materialized.json"
+    require_file "registry.json" "$registry_json"
+    require_file "governance materialization" "$materialized_json"
+
+    local materialized_lovelace treasury_input
+    materialized_lovelace=$(jq -r '.materializedAdaLovelace' \
+        "$materialized_json") \
+        || die "bundle: cannot read materialized lovelace"
+    treasury_input=$(jq -r '.treasuryMaterializedTxIn' "$materialized_json") \
+        || die "bundle: cannot read treasury input"
+    if [[ "$materialized_lovelace" -le "$DISBURSE_LOVELACE" ]]; then
+        die "bundle: materialized lovelace $materialized_lovelace must exceed disburse amount $DISBURSE_LOVELACE"
+    fi
+
+    local metadata="$phase_dir/metadata.json"
+    jq -n \
+        --slurpfile reg "$registry_json" \
+        --argjson budget "$materialized_lovelace" \
+        '{
+            scope_owners: $reg[0].anchors.scopesDeployedAt,
+            treasuries: {
+                core_development: {
+                    owner: $reg[0].owners.scopeOwnerKeyHash,
+                    budget: $budget,
+                    address: $reg[0].addresses.treasuryAddress,
+                    treasury_script: {
+                        hash: $reg[0].scripts.treasuryScriptHash,
+                        deployed_at: $reg[0].anchors.treasuryDeployedAt
+                    },
+                    permissions_script: {
+                        hash: $reg[0].scripts.permissionsScriptHash,
+                        deployed_at: $reg[0].anchors.permissionsDeployedAt
+                    },
+                    registry_script: {
+                        hash: $reg[0].policies.registryPolicyId,
+                        deployed_at: $reg[0].anchors.registryDeployedAt
+                    }
+                }
+            }
+        }' >"$metadata"
+
+    local intent="$phase_dir/disburse.intent.json"
+    log "bundle: disburse-wizard"
+    "$AMARU_EXE" --network devnet \
+        --node-socket "$CARDANO_NODE_SOCKET_PATH" \
+        disburse-wizard \
+        --wallet-addr "$CLI_SMOKE_FUNDING_ADDR" \
+        --metadata "$metadata" \
+        --scope core_development \
+        --treasury-txin "$treasury_input" \
+        --unit ada \
+        --amount "$DISBURSE_LOVELACE" \
+        --beneficiary-addr "$CLI_SMOKE_BENEFICIARY_ADDR" \
+        --description "bundle round trip" \
+        --justification "Issue 528 tx-build --bundle proof" \
+        --destination-label "CLI smoke beneficiary" \
+        --log "$phase_dir/disburse.intent.log" \
+        --out "$intent"
+
+    local unsigned="$phase_dir/bundle.unsigned.cbor.hex"
+    local bundle="$phase_dir/bundle.json"
+    local report="$phase_dir/bundle.report.json"
+    local build_err="$phase_dir/bundle.tx-build.stderr"
+    log "bundle: tx-build --bundle"
+    "$AMARU_EXE" --network devnet \
+        --node-socket "$CARDANO_NODE_SOCKET_PATH" \
+        tx-build \
+        -i "$intent" \
+        -o "$unsigned" \
+        --log "$phase_dir/bundle.build.log" \
+        --report "$report" \
+        --bundle "$bundle" \
+        2>"$build_err" \
+        || die "bundle: tx-build --bundle failed (see $build_err)"
+
+    local txid
+    txid=$(jq -r '.result.report.identity.txId' "$report") \
+        || die "bundle: cannot read tx id from $report"
+
+    # A live build serves no producers: version 1, one line on stderr
+    # that names a reference.
+    [[ "$(jq -r '.version' "$bundle")" == "1" ]] \
+        || die "bundle: live build is not version 1"
+    [[ "$(jq -r 'has("producers")' "$bundle")" == "false" ]] \
+        || die "bundle: live build carries producers"
+    # The node client logs its own `[Info]` lines on stderr; the bundle
+    # adds exactly one line of its own.
+    [[ "$(grep -c '^bundle: ' "$build_err" || true)" == "1" ]] \
+        || die "bundle: expected exactly one bundle line on stderr, got: $(cat "$build_err")"
+    grep -E '^bundle: ' "$build_err" | grep -Eq '[0-9a-f]{64}#[0-9]+' \
+        || die "bundle: the stderr line names no reference: $(cat "$build_err")"
+
+    # The bundle carries the transaction tx-build wrote.
+    [[ "$(jq -r '.transactions[0].identity' "$bundle")" == "$txid" ]] \
+        || die "bundle: identity differs from the report tx id"
+    [[ "$(jq -r '.transactions[0].envelope.cborHex' "$bundle")" \
+        == "$(tr -d '\n' <"$unsigned")" ]] \
+        || die "bundle: cborHex differs from --out"
+    [[ "$(jq -r '.transactions[0].envelope.type' "$bundle")" \
+        == "Unwitnessed Tx ConwayEra" ]] \
+        || die "bundle: unexpected envelope type"
+
+    "$cwt_exe" bundle check "$bundle" >"$phase_dir/bundle.check.out" \
+        || die "bundle: cwt bundle check refused the bundle"
+
+    # Every signer in the bundle must be one of the keys this smoke
+    # holds; the address cwt derives from a key is the join.
+    local -A key_of_signer=()
+    local skey
+    for skey in "$CLI_SMOKE_FUNDING_SKEY" "$CLI_SMOKE_VOTER_SKEY"; do
+        key_of_signer["$("$cwt_exe" address \
+            --signing-key "$skey" \
+            --network-magic "$CLI_SMOKE_NETWORK_MAGIC")"]=$skey
+    done
+    local fee_wallet_signer
+    fee_wallet_signer=$("$cwt_exe" address \
+        --signing-key "$CLI_SMOKE_FUNDING_SKEY" \
+        --network-magic "$CLI_SMOKE_NETWORK_MAGIC") \
+        || die "bundle: cwt address failed"
+    # The fee wallet funds and collateralises the build: it must be a
+    # signer. cwt bundle check cannot see it missing.
+    jq -e --arg a "$fee_wallet_signer" '.signers | index($a) != null' \
+        "$bundle" >/dev/null \
+        || die "bundle: the fee wallet $fee_wallet_signer is not a signer"
+
+    # One witness per signer, each into its own directory.
+    local signer
+    local witness_of_fee_wallet=""
+    local witness_args=()
+    local other_args=()
+    local index=0
+    while IFS= read -r signer; do
+        skey=${key_of_signer[$signer]:-}
+        [[ -n "$skey" ]] \
+            || die "bundle: no key held for signer $signer"
+        local wdir="$phase_dir/witnesses-$index"
+        mkdir -p "$wdir"
+        log "bundle: cwt sign ($signer)"
+        "$cwt_exe" sign "$bundle" \
+            --signing-key "$skey" \
+            --network-magic "$CLI_SMOKE_NETWORK_MAGIC" \
+            --out "$wdir" \
+            >"$wdir/sign.out" 2>"$wdir/sign.err" \
+            || die "bundle: cwt sign failed (see $wdir/sign.err)"
+        [[ "$(find "$wdir" -name '*.witness' | wc -l)" == "1" ]] \
+            || die "bundle: expected one witness file in $wdir"
+        [[ -f "$wdir/$txid.witness" ]] \
+            || die "bundle: witness is not named after the transaction identity"
+        local witness_hex
+        witness_hex=$(jq -r '.cborHex' "$wdir/$txid.witness")
+        witness_args+=(--witness "$witness_hex")
+        if [[ "$signer" != "$fee_wallet_signer" ]]; then
+            other_args+=(--witness "$witness_hex")
+        fi
+        index=$((index + 1))
+    done < <(jq -r '.signers[]' "$bundle")
+
+    # Negative control: the same build without the fee wallet witness
+    # must be refused, otherwise the acceptance below proves nothing.
+    log "bundle: submit without the fee wallet witness (must be refused)"
+    local partial="$phase_dir/bundle.partial.cbor.hex"
+    if [[ "${#other_args[@]}" -gt 0 ]]; then
+        "$AMARU_EXE" attach-witness --tx "$unsigned" \
+            "${other_args[@]}" --out "$partial" \
+            || die "bundle: attach-witness (partial) failed"
+    else
+        cp "$unsigned" "$partial"
+    fi
+    if "$AMARU_EXE" --network devnet \
+        --node-socket "$CARDANO_NODE_SOCKET_PATH" \
+        submit --tx "$partial" \
+        >"$phase_dir/partial.submit.out" \
+        2>"$phase_dir/partial.submit.err"; then
+        die "bundle: the node accepted the transaction without the fee wallet witness"
+    fi
+    [[ -s "$phase_dir/partial.submit.err" ]] \
+        || die "bundle: the refusal left no diagnostic"
+    log "bundle: refused as expected: $(head -c 400 "$phase_dir/partial.submit.err" | tr '\n' ' ')"
+
+    local signed="$phase_dir/bundle.signed.cbor.hex"
+    "$AMARU_EXE" attach-witness \
+        --tx "$unsigned" \
+        "${witness_args[@]}" \
+        --out "$signed" \
+        || die "bundle: attach-witness failed"
+
+    log "bundle: submit"
+    local submitted
+    submitted=$("$AMARU_EXE" --network devnet \
+        --node-socket "$CARDANO_NODE_SOCKET_PATH" \
+        submit --tx "$signed" 2>"$phase_dir/signed.submit.err") \
+        || die "bundle: submit of the signed transaction failed (see $phase_dir/signed.submit.err)"
+    submitted=$(printf '%s' "$submitted" | tr -d '\n')
+    [[ "$submitted" == "$txid" ]] \
+        || die "bundle: submit returned $submitted, expected $txid"
+
+    # The host asserts on chain that the build landed: the disburse
+    # request is the same one the disburse phase writes (input
+    # consumed, treasury reduced, beneficiary paid).
+    sleep 2
+    local chain_dir="$run_dir/chain"
+    mkdir -p "$chain_dir"
+    jq -n \
+        --arg disburseTxId "$txid" \
+        --arg treasuryInput "$treasury_input" \
+        --arg treasuryOutputTxIn "${txid}#0" \
+        --arg treasuryAddress "$(jq -r '.treasuryAddress' "$materialized_json")" \
+        --argjson treasuryOutputLovelace \
+            "$((materialized_lovelace - DISBURSE_LOVELACE))" \
+        --arg beneficiaryTxIn "${txid}#1" \
+        --arg beneficiaryAddress "$CLI_SMOKE_BENEFICIARY_ADDR" \
+        --argjson beneficiaryLovelace "$DISBURSE_LOVELACE" \
+        '{
+            phase: "bundle",
+            disburseTxId: $disburseTxId,
+            treasuryInput: $treasuryInput,
+            treasuryOutputTxIn: $treasuryOutputTxIn,
+            treasuryAddress: $treasuryAddress,
+            treasuryOutputLovelace: $treasuryOutputLovelace,
+            beneficiaryTxIn: $beneficiaryTxIn,
+            beneficiaryAddress: $beneficiaryAddress,
+            beneficiaryLovelace: $beneficiaryLovelace
+        }' >"$chain_dir/disburse.assertions.request.json"
+
+    cat >"$phase_dir/summary.json" <<JSON
+{
+  "phase": "bundle",
+  "status": "submitted",
+  "txId": "$txid",
+  "bundleVersion": 1,
+  "signers": $(jq -c '.signers' "$bundle"),
+  "stderrLine": $(jq -Rs . <"$build_err")
+}
+JSON
+    log "bundle: complete (summary in $phase_dir/summary.json)"
+}
+
 main() {
     local run_dir=""
     local inside_devnet=0
@@ -2454,6 +2726,11 @@ main() {
             require_inside_devnet "$inside_devnet" "$phase" \
                 "$run_dir" "$timeout_seconds" "$force"
             rerate_phase "$run_dir" "$timeout_seconds"
+            ;;
+        bundle)
+            require_inside_devnet "$inside_devnet" "$phase" \
+                "$run_dir" "$timeout_seconds" "$force"
+            bundle_phase "$run_dir" "$timeout_seconds"
             ;;
     esac
 }

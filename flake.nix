@@ -351,6 +351,43 @@
               devnet-tests --match "treasury-swap-via-coordinator"
             '';
           };
+          # #528 — the cardano-wallet-tools round trip on a devnet:
+          # `tx-build --bundle`, `cwt sign` per signer, `attach-witness`,
+          # `submit`, with the fee-wallet negative control. It is the
+          # `bundle` phase of the shipped-CLI devnet smoke, so it boots
+          # through `devnet-cli-smoke-host` and needs no network.
+          # Exposed as an app only: it needs a node process.
+          bundleDevnetSmoke = pkgs.writeShellApplication {
+            name = "bundle-devnet-smoke";
+            runtimeInputs = [
+              components.exes.devnet-cli-smoke-host
+              components.exes.amaru-treasury-tx
+              inputs.cardano-wallet-tools.packages.${system}.cwt
+              cardano-node.packages.${system}.cardano-node
+              pkgs.jq
+              pkgs.coreutils
+              pkgs.findutils
+              pkgs.gnugrep
+            ];
+            text = ''
+              export E2E_GENESIS_DIR=${devnetGenesis}
+              export AMARU_TREASURY_TX_EXE=${components.exes.amaru-treasury-tx}/bin/amaru-treasury-tx
+              export CWT_EXE=${inputs.cardano-wallet-tools.packages.${system}.cwt}/bin/cwt
+
+              work="$(mktemp -d)"
+              export HOME="$work/home"
+              mkdir -p "$HOME"
+
+              # the host runs scripts/smoke/smoke.sh relative to the
+              # working directory
+              cd ${./.}
+              devnet-cli-smoke-host \
+                --run-dir "$work/run" \
+                --phase bundle \
+                --timeout-seconds 900 \
+                --force
+            '';
+          };
           mkExeWithRuntime = name: runtimeInputs:
             let runtimePath = pkgs.lib.makeBinPath runtimeInputs;
             in
@@ -481,6 +518,10 @@
             treasury-swap-via-coordinator-smoke = {
               type = "app";
               program = pkgs.lib.getExe treasuryCoordinatorSmoke;
+            };
+            bundle-devnet-smoke = {
+              type = "app";
+              program = pkgs.lib.getExe bundleDevnetSmoke;
             };
           };
           devShells.default = project.shell.overrideAttrs (old: {

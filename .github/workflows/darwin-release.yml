@@ -46,7 +46,7 @@ concurrency:
 jobs:
   build-and-release:
     name: Build aarch64-darwin artifacts
-    runs-on: macos-14
+    runs-on: macos-15
     env:
       TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
       MODE: >-
@@ -81,7 +81,7 @@ jobs:
 
       # install-nix-action only configures READ substituters. cachix-action
       # auths + auto-pushes new derivations on post-build, so subsequent
-      # macos-14 runs can hit cache instead of recompiling. Without this
+      # macos-15 runs can hit cache instead of recompiling. Without this
       # step the build still succeeds but every release re-burns the
       # GHC + cardano-crypto compile from source.
       - uses: cachix/cachix-action@v17

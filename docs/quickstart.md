@@ -442,7 +442,8 @@ that must sign: the required signers of the body, plus the key of every
 spent and collateral input held at a key-hash address. An input the
 build did not resolve stops the command with no bundle, never a shorter
 signer list. A `--bundle` path that names the same file as `--out` or
-`--report` is refused before anything is written. A failed build or
+`--report` is refused first, before the intent is read, and nothing is
+written (two different hard links to one file are not told apart). A failed build or
 validation writes no bundle, and without `--bundle` the command is
 unchanged.
 

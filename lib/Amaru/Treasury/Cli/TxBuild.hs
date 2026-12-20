@@ -197,6 +197,8 @@ runTxBuild
     -> TxBuildOpts
     -> IO ()
 runTxBuild indexerUrl socket minimumSeverity TxBuildOpts{..} = do
+    -- before anything is read, connected to, built or written
+    mapM_ (refuseOutputClash tboOutPath tboReportPath) tboBundlePath
     withLogHandle tboLog $ \logH -> do
         let textTracer =
                 Tracer (TIO.hPutStrLn logH . snd)
@@ -281,7 +283,6 @@ emitBuildResult
     -> BuildResult
     -> IO ()
 emitBuildResult tr bundle outPath reportPath magic some tbr = do
-    mapM_ (refuseOutputClash outPath reportPath . brqPath) bundle
     let cborStrict = BSL.toStrict (brCborBytes tbr)
         hexed = B16.encode cborStrict
         Coin feeLov = brFeeLovelace tbr
@@ -369,8 +370,9 @@ emitBuildResult tr bundle outPath reportPath magic some tbr = do
             exitFailure
 
 {- | Refuse a --bundle path that names the same file as --out or
---report, before anything is written: the bundle would overwrite the
-unsigned transaction hex or the report. Paths are compared once
+--report, first of all (before the intent is read or a socket is opened), so
+a refusal writes nothing, not even a failure report: the bundle would
+overwrite the unsigned transaction hex or the report. Paths are compared once
 resolved. Only --report reads '-' as standard output; for --out it
 is a file named '-'.
 -}

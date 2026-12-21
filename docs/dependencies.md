@@ -11,7 +11,7 @@ Computed from the Nix flake closure + `cabal.project` `source-repository-package
 | [**browser-json-tree**](https://github.com/lambdasistemi/browser-json-tree/tree/970657fd5152) | lambdasistemi | Typed Halogen renderer + click behaviour for collapsible JSON trees |
 | [**cardano-ledger-rdf**](https://github.com/lambdasistemi/cardano-ledger-rdf/tree/27b68fc0f8ed) | lambdasistemi | Cardano transaction graph and RDF tools |
 | [**cardano-multisig**](https://github.com/lambdasistemi/cardano-multisig/tree/ecac19717cd1) | lambdasistemi | Permissionless, stateful backend that coordinates witness collection over Conway transactions — signature-authorized, accountless, self-cleaning. Milestone 1: required_signers multisig. |
-| [**cardano-node-clients**](https://github.com/lambdasistemi/cardano-node-clients/tree/a13a1993896a) | lambdasistemi | Haskell clients for Cardano node mini-protocols (N2C + N2N) |
+| [**cardano-node-clients**](https://github.com/lambdasistemi/cardano-node-clients/tree/a20865822a97) | lambdasistemi | Haskell clients for Cardano node mini-protocols (N2C + N2N) |
 | [**cardano-tx-tools**](https://github.com/lambdasistemi/cardano-tx-tools/tree/2bd36e28ce3f) | lambdasistemi | Cardano transaction tooling: builder, structural diff, blueprint decoding. Uses cardano-node-clients but is not a node client. |
 | [**cardano-utxo-csmt**](https://github.com/lambdasistemi/cardano-utxo-csmt/tree/f4772f73dde0) | lambdasistemi | HTTP service maintaining a Compact Sparse Merkle Tree over Cardano's UTxO set for efficient inclusion proofs |
 | [**cardano-wallet-tools**](https://github.com/lambdasistemi/cardano-wallet-tools/tree/608e0f666666) | lambdasistemi | Operator wallet-UTxO toolkit + PureScript CIP-30 browser wallet: trust-minimized resolution, coin/collateral selection, consolidation, balancing over cardano-tx-tools |
@@ -68,14 +68,14 @@ Computed from the Nix flake closure + `cabal.project` `source-repository-package
 
 | Dependency | Locked tag | Source |
 |------------|-----------|--------|
-| cardano-foundation/cardano-ledger-read | `34d0767bd5c3` | [cabal.project:74](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L74) |
+| cardano-foundation/cardano-ledger-read | `34d0767bd5c3` | [cabal.project:73](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L73) |
 | lambdasistemi/cardano-ledger-rdf | `27b68fc0f8ed` | [cabal.project:36](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L36) |
-| lambdasistemi/cardano-node-clients | `a13a1993896a` | [cabal.project:46](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L46) |
+| lambdasistemi/cardano-node-clients | `a20865822a97` | [cabal.project:46](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L46) |
 | lambdasistemi/cardano-tx-tools | `2bd36e28ce3f` | [cabal.project:25](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L25) |
-| lambdasistemi/chain-follower | `d592a5015f8d` | [cabal.project:56](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L56) |
-| lambdasistemi/github-release-check | `d90131112a4d` | [cabal.project:101](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L101) |
-| lambdasistemi/rocksdb-haskell | `a3e86b39f951` | [cabal.project:68](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L68) |
-| lambdasistemi/rocksdb-kv-transactions | `e2e77579888e` | [cabal.project:62](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L62) |
+| lambdasistemi/chain-follower | `d592a5015f8d` | [cabal.project:55](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L55) |
+| lambdasistemi/github-release-check | `d90131112a4d` | [cabal.project:100](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L100) |
+| lambdasistemi/rocksdb-haskell | `a3e86b39f951` | [cabal.project:67](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L67) |
+| lambdasistemi/rocksdb-kv-transactions | `e2e77579888e` | [cabal.project:61](https://github.com/lambdasistemi/amaru-treasury-tx/blob/main/cabal.project#L61) |
 
 ### lambdasistemi/cardano-ledger-rdf @ `330822e16712`
 
@@ -108,14 +108,14 @@ Computed from the Nix flake closure + `cabal.project` `source-repository-package
 | lambdasistemi/rocksdb-haskell | `a3e86b39f951` | [cabal.project:35](https://github.com/lambdasistemi/cardano-node-clients/blob/0f44f49c6d7e/cabal.project#L35) |
 | lambdasistemi/rocksdb-kv-transactions | `e2e77579888e` | [cabal.project:29](https://github.com/lambdasistemi/cardano-node-clients/blob/0f44f49c6d7e/cabal.project#L29) |
 
-### lambdasistemi/cardano-node-clients @ `a13a1993896a`
+### lambdasistemi/cardano-node-clients @ `a20865822a97`
 
 | Dependency | Locked tag | Source |
 |------------|-----------|--------|
-| cardano-foundation/cardano-ledger-read | `242c5c856f51` | [cabal.project:45](https://github.com/lambdasistemi/cardano-node-clients/blob/a13a1993896a/cabal.project#L45) |
-| lambdasistemi/chain-follower | `d592a5015f8d` | [cabal.project:27](https://github.com/lambdasistemi/cardano-node-clients/blob/a13a1993896a/cabal.project#L27) |
-| lambdasistemi/rocksdb-haskell | `a3e86b39f951` | [cabal.project:39](https://github.com/lambdasistemi/cardano-node-clients/blob/a13a1993896a/cabal.project#L39) |
-| lambdasistemi/rocksdb-kv-transactions | `e2e77579888e` | [cabal.project:33](https://github.com/lambdasistemi/cardano-node-clients/blob/a13a1993896a/cabal.project#L33) |
+| cardano-foundation/cardano-ledger-read | `242c5c856f51` | [cabal.project:45](https://github.com/lambdasistemi/cardano-node-clients/blob/a20865822a97/cabal.project#L45) |
+| lambdasistemi/chain-follower | `d592a5015f8d` | [cabal.project:27](https://github.com/lambdasistemi/cardano-node-clients/blob/a20865822a97/cabal.project#L27) |
+| lambdasistemi/rocksdb-haskell | `a3e86b39f951` | [cabal.project:39](https://github.com/lambdasistemi/cardano-node-clients/blob/a20865822a97/cabal.project#L39) |
+| lambdasistemi/rocksdb-kv-transactions | `e2e77579888e` | [cabal.project:33](https://github.com/lambdasistemi/cardano-node-clients/blob/a20865822a97/cabal.project#L33) |
 
 ### lambdasistemi/cardano-node-clients @ `ca86f11d27b3`
 
@@ -254,7 +254,7 @@ Effective (root pin): [`34d0767bd5c3`](https://github.com/cardano-foundation/car
 | lambdasistemi/amaru-treasury-tx | `main` | [`34d0767bd5c3`](https://github.com/cardano-foundation/cardano-ledger-read/commit/34d0767bd5c3648ab77ecbc00db0ad0a2a5316a5) |
 | lambdasistemi/cardano-multisig | `ecac19717cd1` | [`34d0767bd5c3`](https://github.com/cardano-foundation/cardano-ledger-read/commit/34d0767bd5c3648ab77ecbc00db0ad0a2a5316a5) |
 | lambdasistemi/cardano-node-clients | `0f44f49c6d7e` | [`34d0767bd5c3`](https://github.com/cardano-foundation/cardano-ledger-read/commit/34d0767bd5c3648ab77ecbc00db0ad0a2a5316a5) |
-| lambdasistemi/cardano-node-clients | `a13a1993896a` | [`242c5c856f51`](https://github.com/cardano-foundation/cardano-ledger-read/commit/242c5c856f51aebe17f2d39b2320df6de1c05293) |
+| lambdasistemi/cardano-node-clients | `a20865822a97` | [`242c5c856f51`](https://github.com/cardano-foundation/cardano-ledger-read/commit/242c5c856f51aebe17f2d39b2320df6de1c05293) |
 | lambdasistemi/cardano-node-clients | `ca86f11d27b3` | [`34d0767bd5c3`](https://github.com/cardano-foundation/cardano-ledger-read/commit/34d0767bd5c3648ab77ecbc00db0ad0a2a5316a5) |
 | lambdasistemi/cardano-node-clients | `e4b01cb9efdf` | [`34d0767bd5c3`](https://github.com/cardano-foundation/cardano-ledger-read/commit/34d0767bd5c3648ab77ecbc00db0ad0a2a5316a5) |
 | lambdasistemi/cardano-tx-tools | `2bd36e28ce3f` | [`34d0767bd5c3`](https://github.com/cardano-foundation/cardano-ledger-read/commit/34d0767bd5c3648ab77ecbc00db0ad0a2a5316a5) |
@@ -274,11 +274,11 @@ Effective (root pin): [`27b68fc0f8ed`](https://github.com/lambdasistemi/cardano-
 
 ### lambdasistemi/cardano-node-clients
 
-Effective (root pin): [`a13a1993896a`](https://github.com/lambdasistemi/cardano-node-clients/commit/a13a1993896a)
+Effective (root pin): [`a20865822a97`](https://github.com/lambdasistemi/cardano-node-clients/commit/a20865822a97)
 
 | Declared by | at its own rev | Pins this dep to |
 |-------------|----------------|------------------|
-| lambdasistemi/amaru-treasury-tx | `main` | [`a13a1993896a`](https://github.com/lambdasistemi/cardano-node-clients/commit/a13a1993896a0776231aa6019fbcf89c890c4097) |
+| lambdasistemi/amaru-treasury-tx | `main` | [`a20865822a97`](https://github.com/lambdasistemi/cardano-node-clients/commit/a20865822a976ad302c2f9dbd502a8ba03e3a0c2) |
 | lambdasistemi/cardano-multisig | `ecac19717cd1` | [`e4b01cb9efdf`](https://github.com/lambdasistemi/cardano-node-clients/commit/e4b01cb9efdf88e99934cf7a09fed0e25bad1019) |
 | lambdasistemi/cardano-tx-tools | `2bd36e28ce3f` | [`ca86f11d27b3`](https://github.com/lambdasistemi/cardano-node-clients/commit/ca86f11d27b34e37d3814e4d3c3d66e256400403) |
 | lambdasistemi/cardano-tx-tools | `56918f33ba74` | [`ca86f11d27b3`](https://github.com/lambdasistemi/cardano-node-clients/commit/ca86f11d27b34e37d3814e4d3c3d66e256400403) |
@@ -306,7 +306,7 @@ Effective (root pin): [`d592a5015f8d`](https://github.com/lambdasistemi/chain-fo
 | lambdasistemi/amaru-treasury-tx | `main` | [`d592a5015f8d`](https://github.com/lambdasistemi/chain-follower/commit/d592a5015f8d7edb2d6022936a67a054dfe5329f) |
 | lambdasistemi/cardano-multisig | `ecac19717cd1` | [`d592a5015f8d`](https://github.com/lambdasistemi/chain-follower/commit/d592a5015f8d7edb2d6022936a67a054dfe5329f) |
 | lambdasistemi/cardano-node-clients | `0f44f49c6d7e` | [`d592a5015f8d`](https://github.com/lambdasistemi/chain-follower/commit/d592a5015f8d7edb2d6022936a67a054dfe5329f) |
-| lambdasistemi/cardano-node-clients | `a13a1993896a` | [`d592a5015f8d`](https://github.com/lambdasistemi/chain-follower/commit/d592a5015f8d7edb2d6022936a67a054dfe5329f) |
+| lambdasistemi/cardano-node-clients | `a20865822a97` | [`d592a5015f8d`](https://github.com/lambdasistemi/chain-follower/commit/d592a5015f8d7edb2d6022936a67a054dfe5329f) |
 | lambdasistemi/cardano-node-clients | `ca86f11d27b3` | [`371b5930976a`](https://github.com/lambdasistemi/chain-follower/commit/371b5930976ac3bb4e8a4ef576d5098d706984ee) |
 | lambdasistemi/cardano-node-clients | `e4b01cb9efdf` | [`d592a5015f8d`](https://github.com/lambdasistemi/chain-follower/commit/d592a5015f8d7edb2d6022936a67a054dfe5329f) |
 | lambdasistemi/cardano-tx-tools | `2bd36e28ce3f` | [`371b5930976a`](https://github.com/lambdasistemi/chain-follower/commit/371b5930976ac3bb4e8a4ef576d5098d706984ee) |
@@ -331,7 +331,7 @@ Effective (root pin): [`a3e86b39f951`](https://github.com/lambdasistemi/rocksdb-
 | lambdasistemi/amaru-treasury-tx | `main` | [`a3e86b39f951`](https://github.com/lambdasistemi/rocksdb-haskell/commit/a3e86b39f9510fea54abf734ee84aec33d0d683f) |
 | lambdasistemi/cardano-multisig | `ecac19717cd1` | [`a3e86b39f951`](https://github.com/lambdasistemi/rocksdb-haskell/commit/a3e86b39f9510fea54abf734ee84aec33d0d683f) |
 | lambdasistemi/cardano-node-clients | `0f44f49c6d7e` | [`a3e86b39f951`](https://github.com/lambdasistemi/rocksdb-haskell/commit/a3e86b39f9510fea54abf734ee84aec33d0d683f) |
-| lambdasistemi/cardano-node-clients | `a13a1993896a` | [`a3e86b39f951`](https://github.com/lambdasistemi/rocksdb-haskell/commit/a3e86b39f9510fea54abf734ee84aec33d0d683f) |
+| lambdasistemi/cardano-node-clients | `a20865822a97` | [`a3e86b39f951`](https://github.com/lambdasistemi/rocksdb-haskell/commit/a3e86b39f9510fea54abf734ee84aec33d0d683f) |
 | lambdasistemi/cardano-node-clients | `ca86f11d27b3` | [`a3e86b39f951`](https://github.com/lambdasistemi/rocksdb-haskell/commit/a3e86b39f9510fea54abf734ee84aec33d0d683f) |
 | lambdasistemi/cardano-node-clients | `e4b01cb9efdf` | [`a3e86b39f951`](https://github.com/lambdasistemi/rocksdb-haskell/commit/a3e86b39f9510fea54abf734ee84aec33d0d683f) |
 | lambdasistemi/cardano-tx-tools | `2bd36e28ce3f` | [`a3e86b39f951`](https://github.com/lambdasistemi/rocksdb-haskell/commit/a3e86b39f9510fea54abf734ee84aec33d0d683f) |
@@ -357,7 +357,7 @@ graph TD
     browser_json_tree["<a href='https://github.com/lambdasistemi/browser-json-tree/tree/970657fd5152'>browser-json-tree</a><br/>Typed Halogen renderer + click behaviour<br/>for collapsible JSON trees<br/><a href='https://github.com/lambdasistemi/browser-json-tree/commit/970657fd5152'><code>970657fd5152</code></a>"]:::haskell
     cardano_ledger_rdf["<a href='https://github.com/lambdasistemi/cardano-ledger-rdf/tree/27b68fc0f8ed'>cardano-ledger-rdf</a><br/>Cardano transaction graph and RDF tools<br/><a href='https://github.com/lambdasistemi/cardano-ledger-rdf/commit/27b68fc0f8ed'><code>27b68fc0f8ed</code></a>"]:::haskell
     cardano_multisig["<a href='https://github.com/lambdasistemi/cardano-multisig/tree/ecac19717cd1'>cardano-multisig</a><br/>Permissionless, stateful backend that<br/>coordinates witness collection over<br/>Conway transactions —<br/>signature-authorized, accountless,<br/>self-cleaning. Milestone 1:<br/>required_signers multisig.<br/><a href='https://github.com/lambdasistemi/cardano-multisig/commit/ecac19717cd1'><code>ecac19717cd1</code></a>"]:::haskell
-    cardano_node_clients["<a href='https://github.com/lambdasistemi/cardano-node-clients/tree/a13a1993896a'>cardano-node-clients</a><br/>Haskell clients for Cardano node<br/>mini-protocols (N2C + N2N)<br/><a href='https://github.com/lambdasistemi/cardano-node-clients/commit/a13a1993896a'><code>a13a1993896a</code></a>"]:::haskell
+    cardano_node_clients["<a href='https://github.com/lambdasistemi/cardano-node-clients/tree/a20865822a97'>cardano-node-clients</a><br/>Haskell clients for Cardano node<br/>mini-protocols (N2C + N2N)<br/><a href='https://github.com/lambdasistemi/cardano-node-clients/commit/a20865822a97'><code>a20865822a97</code></a>"]:::haskell
     cardano_tx_tools["<a href='https://github.com/lambdasistemi/cardano-tx-tools/tree/2bd36e28ce3f'>cardano-tx-tools</a><br/>Cardano transaction tooling: builder,<br/>structural diff, blueprint decoding.<br/>Uses cardano-node-clients but is not a<br/>node client.<br/><a href='https://github.com/lambdasistemi/cardano-tx-tools/commit/2bd36e28ce3f'><code>2bd36e28ce3f</code></a>"]:::haskell
     cardano_utxo_csmt["<a href='https://github.com/lambdasistemi/cardano-utxo-csmt/tree/f4772f73dde0'>cardano-utxo-csmt</a><br/>HTTP service maintaining a Compact<br/>Sparse Merkle Tree over Cardano's UTxO<br/>set for efficient inclusion proofs<br/><a href='https://github.com/lambdasistemi/cardano-utxo-csmt/commit/f4772f73dde0'><code>f4772f73dde0</code></a>"]:::haskell
     cardano_wallet_tools["<a href='https://github.com/lambdasistemi/cardano-wallet-tools/tree/608e0f666666'>cardano-wallet-tools</a><br/>Operator wallet-UTxO toolkit +<br/>PureScript CIP-30 browser wallet:<br/>trust-minimized resolution,<br/>coin/collateral selection,<br/>consolidation, balancing over<br/>cardano-tx-tools<br/><a href='https://github.com/lambdasistemi/cardano-wallet-tools/commit/608e0f666666'><code>608e0f666666</code></a>"]:::haskell

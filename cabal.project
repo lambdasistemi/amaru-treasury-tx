@@ -44,10 +44,9 @@ source-repository-package
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/cardano-node-clients
-  -- Pinned to the merged cardano-node-clients PR #185 fix:
-  -- propagates connection loss to pending LocalStateQuery callers.
-  tag: a13a1993896a0776231aa6019fbcf89c890c4097
-  --sha256: 1a9mnxjz39dwfzj1i3h4k0bq2q8k52srjjyb0x9b1rkbwhcgzs6c
+  -- Pinned to merged cardano-node-clients PR #227 (NodeToClientV_23 in standalone ChainSync).
+  tag: a20865822a976ad302c2f9dbd502a8ba03e3a0c2
+  --sha256: 15b9ivknrmnpbkr7carx62nfw129c8i45g8pmmfc36mi23lizpyv
 
 -- Mirrored from cardano-node-clients/cabal.project (SRPs are not transitive
 -- in cabal; see https://cabal.readthedocs.io/en/3.10/cabal-project.html).

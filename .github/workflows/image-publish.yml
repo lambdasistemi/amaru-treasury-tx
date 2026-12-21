@@ -15,6 +15,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      image_ref: ${{ steps.push.outputs.image_ref }}
     env:
       IMAGE: ghcr.io/lambdasistemi/amaru-treasury-tx-api
     steps:
@@ -28,6 +30,7 @@ jobs:
         run: nix build --quiet .#image --out-link image-stream
 
       - name: Load, tag, login and push (docker provided via nix)
+        id: push
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -38,6 +41,17 @@ jobs:
               | docker login ghcr.io -u ${{ github.actor }} --password-stdin
             docker push "$IMAGE:latest"
             docker push "$IMAGE:${{ github.sha }}"
+            image_ref="$(
+              docker inspect --format="{{range .RepoDigests}}{{println .}}{{end}}" "$IMAGE:${{ github.sha }}" \
+                | grep "^${IMAGE}@sha256:" \
+                | head -n 1
+            )"
+            if [ -z "$image_ref" ]; then
+              echo "publish: failed to resolve pushed digest for $IMAGE:${{ github.sha }}" >&2
+              exit 1
+            fi
+            echo "Published $image_ref"
+            echo "image_ref=$image_ref" >>"$GITHUB_OUTPUT"
           '
 
   deploy:
@@ -53,6 +67,7 @@ jobs:
     # days (#504).  Deploying from the host removes the hop entirely.
     runs-on: nixos
     env:
+      AMARU_TREASURY_IMAGE: ${{ needs.publish.outputs.image_ref }}
       EXPECTED_SHA: ${{ github.sha }}
       PUBLIC_BASE_URL: https://amaru-treasury.plutimus.com
       # Absolute: the runner's HOME is /srv/ci-work/runner-N/work,
@@ -75,6 +90,11 @@ jobs:
           # on PATH, which is why the publish job wraps docker in
           # "nix shell".  docker and curl both live here on NixOS.
           export PATH=/run/current-system/sw/bin:"$PATH"
+          if [ -z "$AMARU_TREASURY_IMAGE" ]; then
+            echo "deploy: AMARU_TREASURY_IMAGE is empty" >&2
+            exit 1
+          fi
+          echo "Deploying $AMARU_TREASURY_IMAGE (commit $EXPECTED_SHA)"
           cd "$COMPOSE_DIR"
           docker compose pull
           docker compose up -d

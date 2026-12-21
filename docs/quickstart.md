@@ -420,6 +420,62 @@ If the transaction does not declare required signer hashes, add
 acknowledgement. Submit within minutes — the wizard's
 `validityUpperBoundSlot` ticks down with the tip.
 
+### Signing with cardano-wallet-tools: `tx-build --bundle`
+
+`tx-build --bundle FILE` also writes a
+[cardano-wallet-tools](https://github.com/lambdasistemi/cardano-wallet-tools)
+bundle that `cwt sign` signs offline into one detached witness per
+signer:
+
+```bash
+amaru-treasury-tx tx-build -i intent.json -o unsigned.cbor.hex \
+  --bundle bundle.json
+cwt bundle check bundle.json
+cwt sign bundle.json --signing-key-vault key.age --out witnesses-1
+```
+
+The bundle carries the unsigned transaction as the text envelope
+`Unwitnessed Tx ConwayEra` (the same bytes as `--out`), its identity, its
+validity upper bound as the deadline, one line of effects from the
+intent's rationale, and one enterprise address for every payment key
+that must sign: the required signers of the body, plus the key of every
+spent and collateral input held at a key-hash address. An input the
+build did not resolve stops the command with no bundle, never a shorter
+signer list. A `--bundle` path that names the same file as `--out` or
+`--report` is refused first, before the intent is read, and nothing is
+written (two different hard links to one file are not told apart). A failed build or
+validation writes no bundle, and without `--bundle` the command is
+unchanged.
+
+Each witness file is named after the transaction identity and holds a
+text envelope (`type`, `description`, `cborHex`). `attach-witness`
+takes the bare witness hex, which is the envelope's `cborHex`:
+
+```bash
+amaru-treasury-tx attach-witness --tx unsigned.cbor.hex \
+  --witness "$(jq -r .cborHex witnesses-1/<txid>.witness)" \
+  --witness "$(jq -r .cborHex witnesses-2/<txid>.witness)" \
+  --out signed.cbor.hex
+```
+
+Give one `--witness` for every signer in the bundle; the transaction is
+refused by the node if the fee wallet's witness is missing, which
+`cwt bundle check` cannot detect.
+
+**Version 1 for now.** A version 2 bundle also carries the complete
+transactions that produced every spent, collateral and reference input,
+so the signer can check them offline. A live `tx-build` serves none (the
+node and the indexer do not return a producing transaction), so it
+writes a version 1 bundle and prints one line on stderr naming the first
+reference that was not served:
+
+```text
+bundle: version 1 written, no producing transaction served for <txid>#<ix>
+```
+
+The version 2 writer is exercised against the frozen epic transaction
+with its 15 producing transactions, and `cwt bundle check` accepts it.
+
 ## 9. Deterministic quote override
 
 ```bash

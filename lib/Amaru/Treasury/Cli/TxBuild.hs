@@ -9,12 +9,18 @@ module Amaru.Treasury.Cli.TxBuild
       -- * Internal — exported for focused tests + the Wizard-side typed entry points (#269)
     , requiredUtxos
     , txBuildReportContext
+    , BundleRequest (..)
+    , emitBuildResult
     ) where
 
+import Control.Monad (forM_, when)
 import Control.Tracer (Tracer (..), traceWith)
 import Data.ByteString qualified as BS
 import Data.ByteString.Base16 qualified as B16
 import Data.ByteString.Lazy qualified as BSL
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (maybeToList)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -32,10 +38,13 @@ import Ouroboros.Network.Magic
     ( NetworkMagic (..)
     , unNetworkMagic
     )
+import System.Directory (canonicalizePath)
 import System.Exit (ExitCode (..), exitFailure, exitWith)
 import System.IO qualified as IO
 
+import Cardano.Ledger.Api.Tx.Out (TxOut)
 import Cardano.Ledger.Coin (Coin (..))
+import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.TxIn (TxIn)
 
 import Amaru.Treasury.Backend.N2C
@@ -54,8 +63,19 @@ import Amaru.Treasury.Build.Trace
     ( BuildEvent (..)
     , buildEventSeverityTracer
     )
+import Amaru.Treasury.Bundle
+    ( ProducerSource
+    , Producers (..)
+    , collectProducers
+    , encodeBundle
+    , liveProducerSource
+    , renderBundle
+    , renderBundleError
+    , renderNotServedLine
+    )
 import Amaru.Treasury.ChainContext
-    ( networkFromMagic
+    ( ChainContext (..)
+    , networkFromMagic
     , withLiveContext
     )
 import Amaru.Treasury.Cli.Common
@@ -105,8 +125,20 @@ data TxBuildOpts = TxBuildOpts
     -- ^ 'Nothing' = stderr
     , tboReportPath :: !(Maybe FilePath)
     -- ^ 'Nothing' = do not write a transaction report
+    , tboBundlePath :: !(Maybe FilePath)
+    -- ^ 'Nothing' = do not write a bundle
     }
     deriving stock (Eq, Show)
+
+{- | What writing a bundle needs beyond the build result: where to
+write it, where producing transactions can be read, and the inputs
+the build resolved.
+-}
+data BundleRequest = BundleRequest
+    { brqPath :: !FilePath
+    , brqSource :: !ProducerSource
+    , brqResolved :: !(Map TxIn (TxOut ConwayEra))
+    }
 
 txBuildOptsP :: Parser TxBuildOpts
 txBuildOptsP =
@@ -144,6 +176,14 @@ txBuildOptsP =
                         "Write a deterministic JSON transaction report after successful validation"
                 )
             )
+        <*> optional
+            ( strOption
+                ( long "bundle"
+                    <> metavar "PATH"
+                    <> help
+                        "Write a cardano-wallet-tools bundle after successful validation"
+                )
+            )
 
 {- | Run the unified @tx-build@ command. The intent's
 @network@ field is the source of truth for the N2C
@@ -157,6 +197,8 @@ runTxBuild
     -> TxBuildOpts
     -> IO ()
 runTxBuild indexerUrl socket minimumSeverity TxBuildOpts{..} = do
+    -- before anything is read, connected to, built or written
+    mapM_ (refuseOutputClash tboOutPath tboReportPath) tboBundlePath
     withLogHandle tboLog $ \logH -> do
         let textTracer =
                 Tracer (TIO.hPutStrLn logH . snd)
@@ -211,21 +253,36 @@ runTxBuild indexerUrl socket minimumSeverity TxBuildOpts{..} = do
                             exitFailure
                     emitBuildResult
                         tr
+                        ( ( \p ->
+                                BundleRequest
+                                    { brqPath = p
+                                    , brqSource =
+                                        liveProducerSource backend
+                                    , brqResolved = ccUtxos ctx
+                                    }
+                          )
+                            <$> tboBundlePath
+                        )
                         tboOutPath
                         tboReportPath
                         magic
                         some
                         tbr
 
+{- | Emit a finished build: the CBOR hex, the trace, the report and,
+when requested, the bundle. The bundle is written only after the
+build validated.
+-}
 emitBuildResult
     :: Tracer IO BuildEvent
+    -> Maybe BundleRequest
     -> Maybe FilePath
     -> Maybe FilePath
     -> NetworkMagic
     -> SomeTreasuryIntent
     -> BuildResult
     -> IO ()
-emitBuildResult tr outPath reportPath magic some tbr = do
+emitBuildResult tr bundle outPath reportPath magic some tbr = do
     let cborStrict = BSL.toStrict (brCborBytes tbr)
         hexed = B16.encode cborStrict
         Coin feeLov = brFeeLovelace tbr
@@ -301,6 +358,7 @@ emitBuildResult tr outPath reportPath magic some tbr = do
                                             }
                                 }
                     writeBuildReportOrExit tr path output
+            mapM_ (writeBundleFile magic some tbr) bundle
         else do
             traceWith tr BuildEventValidationFailed
             writeFailureReport
@@ -310,6 +368,31 @@ emitBuildResult tr outPath reportPath magic some tbr = do
                 "validation-failed"
                 (renderValidationFailures failures)
             exitFailure
+
+{- | Refuse a --bundle path that names the same file as --out or
+--report, first of all (before the intent is read or a socket is opened), so
+a refusal writes nothing, not even a failure report: the bundle would
+overwrite the unsigned transaction hex or the report. Paths are compared once
+resolved. Only --report reads '-' as standard output; for --out it
+is a file named '-'.
+-}
+refuseOutputClash
+    :: Maybe FilePath -> Maybe FilePath -> FilePath -> IO ()
+refuseOutputClash outPath reportPath bundlePath = do
+    bundleFile <- canonicalizePath bundlePath
+    forM_ [("--out", outPath), ("--report", reportPath >>= notStdout)] $ \(flag, mp) ->
+        forM_ mp $ \p -> do
+            file <- canonicalizePath p
+            when (file == bundleFile) $ do
+                TIO.hPutStrLn IO.stderr $
+                    "tx-build: --bundle names the same file as "
+                        <> flag
+                        <> ": "
+                        <> T.pack bundlePath
+                exitFailure
+  where
+    -- only --report treats "-" as standard output; --out "-" is a file
+    notStdout p = if p == "-" then Nothing else Just p
 
 magicFromIntent :: Tracer IO BuildEvent -> Text -> IO NetworkMagic
 magicFromIntent tr = \case
@@ -532,3 +615,44 @@ genericRequiredUtxos intent = do
                    , treasuryRef
                    , registryRef
                    ]
+
+{- | Write the bundle for a build that validated.
+
+The producers come from the request's source. When one reference is
+not served the bundle is version 1 and one line on stderr names the
+first reference not served. An input the build did not resolve stops
+the command before any bundle exists.
+-}
+writeBundleFile
+    :: NetworkMagic
+    -> SomeTreasuryIntent
+    -> BuildResult
+    -> BundleRequest
+    -> IO ()
+writeBundleFile magic some tbr BundleRequest{..} = do
+    producers <-
+        collectProducers brqSource (brFinalTxBody tbr)
+    let resolved =
+            Map.fromList
+                ( brWalletInputs tbr
+                    ++ brTreasuryInputs tbr
+                    ++ maybeToList (brCollateralInput tbr)
+                )
+                <> brqResolved
+    case renderBundle
+        magic
+        some
+        (BSL.toStrict (brCborBytes tbr))
+        resolved
+        producers of
+        Left err -> do
+            TIO.hPutStrLn IO.stderr $
+                "bundle: " <> renderBundleError err
+            exitFailure
+        Right bundle -> do
+            BS.writeFile brqPath (encodeBundle bundle)
+            case producers of
+                NotServed ref ->
+                    TIO.hPutStrLn IO.stderr $
+                        renderNotServedLine ref
+                Served _ -> pure ()

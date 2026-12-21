@@ -105,6 +105,16 @@
         "github:lambdasistemi/browser-json-tree/970657fd515259d8ba745fbb82a3a43fc9531b08";
       flake = false;
     };
+
+    # cardano-wallet-tools: `cwt`, the reader of the bundles
+    # `tx-build --bundle` writes (#528). Used only by the `bundle-cwt`
+    # check and the `bundle-devnet-smoke` app, never linked into the
+    # shipped binary. Pinned at 608e0f6 (the bundle format this writer
+    # targets); bump after cardano-wallet-tools#43.
+    cardano-wallet-tools = {
+      url =
+        "github:lambdasistemi/cardano-wallet-tools/608e0f6666667c6d9158b86bb945f80036b84a73";
+    };
   };
 
   outputs = inputs@{ self, nixpkgs, lintNixpkgs, flake-parts
@@ -284,6 +294,7 @@
             inherit pkgs components lintPkgs
               treasuryMetadata recentTxs buildIdentity
               frontend image rdfRuntimeInputs;
+            cwt = inputs.cardano-wallet-tools.packages.${system}.cwt;
             src = ./.;
           };
           checkApps = import ./nix/apps.nix { inherit pkgs checks; };
@@ -338,6 +349,43 @@
 
               cd "$work"
               devnet-tests --match "treasury-swap-via-coordinator"
+            '';
+          };
+          # #528 — the cardano-wallet-tools round trip on a devnet:
+          # `tx-build --bundle`, `cwt sign` per signer, `attach-witness`,
+          # `submit`, with the fee-wallet negative control. It is the
+          # `bundle` phase of the shipped-CLI devnet smoke, so it boots
+          # through `devnet-cli-smoke-host` and needs no network.
+          # Exposed as an app only: it needs a node process.
+          bundleDevnetSmoke = pkgs.writeShellApplication {
+            name = "bundle-devnet-smoke";
+            runtimeInputs = [
+              components.exes.devnet-cli-smoke-host
+              components.exes.amaru-treasury-tx
+              inputs.cardano-wallet-tools.packages.${system}.cwt
+              cardano-node.packages.${system}.cardano-node
+              pkgs.jq
+              pkgs.coreutils
+              pkgs.findutils
+              pkgs.gnugrep
+            ];
+            text = ''
+              export E2E_GENESIS_DIR=${devnetGenesis}
+              export AMARU_TREASURY_TX_EXE=${components.exes.amaru-treasury-tx}/bin/amaru-treasury-tx
+              export CWT_EXE=${inputs.cardano-wallet-tools.packages.${system}.cwt}/bin/cwt
+
+              work="$(mktemp -d)"
+              export HOME="$work/home"
+              mkdir -p "$HOME"
+
+              # the host runs scripts/smoke/smoke.sh relative to the
+              # working directory
+              cd ${./.}
+              devnet-cli-smoke-host \
+                --run-dir "$work/run" \
+                --phase bundle \
+                --timeout-seconds 900 \
+                --force
             '';
           };
           mkExeWithRuntime = name: runtimeInputs:
@@ -470,6 +518,10 @@
             treasury-swap-via-coordinator-smoke = {
               type = "app";
               program = pkgs.lib.getExe treasuryCoordinatorSmoke;
+            };
+            bundle-devnet-smoke = {
+              type = "app";
+              program = pkgs.lib.getExe bundleDevnetSmoke;
             };
           };
           devShells.default = project.shell.overrideAttrs (old: {

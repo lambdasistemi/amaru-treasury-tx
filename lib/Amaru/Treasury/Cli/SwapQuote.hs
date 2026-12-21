@@ -605,6 +605,7 @@ runSwapQuote g quoteOpts@SwapQuoteOpts{..} = do
                                     Just (sqpUnsignedCborHex paths)
                                 , tboLog = Just (sqpBuildLog paths)
                                 , tboReportPath = Nothing
+                                , tboBundlePath = Nothing
                                 }
                         writeSwapQuoteAudit
                             (sqpParamsJson paths)

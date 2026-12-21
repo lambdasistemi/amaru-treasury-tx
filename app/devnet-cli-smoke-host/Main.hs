@@ -410,7 +410,7 @@ main = do
                     Nothing -> case smokeCode of
                         ExitSuccess -> exitSuccess
                         code -> exitWith code
-            "disburse" -> do
+            p | p == "disburse" || p == "bundle" -> do
                 runChainAssertionsIfPresent runDir socket devnetMagic
                 runDisburseAssertionsIfPresent
                     runDir

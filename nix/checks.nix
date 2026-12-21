@@ -1,6 +1,6 @@
 { pkgs, src, components, lintPkgs ? pkgs
 , treasuryMetadata, recentTxs, buildIdentity, frontend, image
-, rdfRuntimeInputs ? [ ] }:
+, cwt, rdfRuntimeInputs ? [ ] }:
 # Each verification step is built as a single
 # `writeShellApplication` app, then exposed twice:
 #
@@ -223,6 +223,74 @@ let
       runtimeInputs = [ components.tests.golden-tests ];
       text = ''
         golden-tests
+      '';
+    };
+
+    # #528 — the bundles `tx-build --bundle` writes are read by the
+    # real `cwt bundle check` (cardano-wallet-tools, pinned in
+    # flake.nix). The golden specs write each bundle they produce to
+    # BUNDLE_OUT_DIR; this check hands every file to cwt and then
+    # proves cwt can refuse: a bundle with a required signer removed,
+    # and one whose identity is not the hash of its body, must fail.
+    bundle-cwt = {
+      runtimeInputs = [
+        components.tests.golden-tests
+        cwt
+        pkgs.jq
+        pkgs.coreutils
+      ];
+      text = ''
+        work="$(mktemp -d)"
+        export HOME="$work/home"
+        mkdir -p "$HOME"
+        export BUNDLE_OUT_DIR="$work/bundles"
+        mkdir -p "$BUNDLE_OUT_DIR"
+
+        golden-tests --match "bundle goldens"
+
+        n=0
+        for f in "$BUNDLE_OUT_DIR"/*.bundle.json; do
+          printf 'bundle-cwt: %s: ' "$(basename "$f")"
+          cwt bundle check "$f"
+          n=$((n + 1))
+        done
+        # Not vacuous: the ADA disburse, the swap and the epic fixture.
+        if [ "$n" -lt 3 ]; then
+          printf 'bundle-cwt: only %s bundles written, expected at least 3\n' "$n" >&2
+          exit 1
+        fi
+
+        epic="$BUNDLE_OUT_DIR/epic-v2.bundle.json"
+        got="$(cwt bundle check "$epic")"
+        want='ok: transactions=1 signers=3 networkMagic=764824073'
+        if [ "$got" != "$want" ]; then
+          printf 'bundle-cwt: epic fixture: got "%s", want "%s"\n' "$got" "$want" >&2
+          exit 1
+        fi
+        if [ "$(jq .version "$epic")" != 2 ]; then
+          printf 'bundle-cwt: epic fixture is not version 2\n' >&2
+          exit 1
+        fi
+
+        # Negative controls, one per bundle written: cwt must refuse a
+        # bundle that lost a required signer (the first signer is a
+        # required one) and one whose identity is not its body hash.
+        for f in "$BUNDLE_OUT_DIR"/*.bundle.json; do
+          bad="$work/bad.json"
+          jq 'del(.signers[0])' "$f" > "$bad"
+          if cwt bundle check "$bad" 2> "$work/err"; then
+            printf 'bundle-cwt: %s without its first signer was accepted\n' "$f" >&2
+            exit 1
+          fi
+          grep -q '^signers:' "$work/err"
+          jq '.transactions[0].identity = "0000000000000000000000000000000000000000000000000000000000000000"' "$f" > "$bad"
+          if cwt bundle check "$bad" 2> "$work/err"; then
+            printf 'bundle-cwt: %s with a wrong identity was accepted\n' "$f" >&2
+            exit 1
+          fi
+          grep -q '^identity:' "$work/err"
+        done
+        printf 'bundle-cwt: OK (%s bundles, negative controls refused)\n' "$n"
       '';
     };
 
@@ -725,6 +793,7 @@ in
   book = mkCheck "book" scripts.book;
   unit = mkCheck "unit" scripts.unit;
   golden = mkCheck "golden" scripts.golden;
+  bundle-cwt = mkCheck "bundle-cwt" scripts.bundle-cwt;
   lint = mkCheck "lint" scripts.lint;
   smoke = mkCheck "smoke" scripts.smoke;
   indexer-volume = mkCheck "indexer-volume" scripts.indexer-volume;

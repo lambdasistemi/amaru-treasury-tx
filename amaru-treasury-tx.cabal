@@ -161,6 +161,7 @@ library
     Amaru.Treasury.Build.SwapRerate
     Amaru.Treasury.Build.Trace
     Amaru.Treasury.Build.Withdraw
+    Amaru.Treasury.Bundle
     Amaru.Treasury.ChainContext
     Amaru.Treasury.ChainContext.Fixture
     Amaru.Treasury.Cli
@@ -564,6 +565,7 @@ test-suite unit-tests
     Amaru.Treasury.Build.SwapRerateSpec
     Amaru.Treasury.Build.WithdrawSpec
     Amaru.Treasury.BuildSpec
+    Amaru.Treasury.BundleSpec
     Amaru.Treasury.Cli.CommonSpec
     Amaru.Treasury.Cli.ConfigSpec
     Amaru.Treasury.Cli.ContingencyDisburseWizardParserSpec
@@ -586,6 +588,7 @@ test-suite unit-tests
     Amaru.Treasury.Cli.SwapCancelSpec
     Amaru.Treasury.Cli.SwapRerateSpec
     Amaru.Treasury.Cli.SwapWizardInputControlSpec
+    Amaru.Treasury.Cli.TxBuildBundleSpec
     Amaru.Treasury.Cli.TxBuildRequiredUtxosSpec
     Amaru.Treasury.Cli.VaultRelabelSpec
     Amaru.Treasury.Cli.VaultSpec
@@ -745,6 +748,7 @@ test-suite golden-tests
     Amaru.Treasury.Tx.StakeRewardInitWizardPlainAccountSpec
     Amaru.Treasury.Tx.StakeRewardInitWizardScriptAccountSpec
     BookExportGoldenSpec
+    BundleGoldenSpec
     EnvelopeOracleSpec
     GovernanceWithdrawalInitIntentSpec
     GraphEffectGoldenSpec
@@ -789,6 +793,7 @@ test-suite golden-tests
     , directory
     , hspec
     , microlens
+    , ouroboros-network:api
     , text
     , transformers
 

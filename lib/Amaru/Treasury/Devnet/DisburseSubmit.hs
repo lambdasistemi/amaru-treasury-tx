@@ -576,6 +576,7 @@ buildDisburseTransaction
                         , TxBuild.tboLog = Nothing
                         , TxBuild.tboReportPath =
                             Just (disburseSubmitReportJsonPath ddsicRunDir)
+                        , TxBuild.tboBundlePath = Nothing
                         }
         case buildExit of
             Left exitCode -> do

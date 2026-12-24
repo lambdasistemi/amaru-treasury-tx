@@ -421,7 +421,16 @@
           packagedJava = (pkgs.jre_minimal.override {
             jdk = pkgs.jdk;
             modules = [ "ALL-MODULE-PATH" ];
-          }).overrideAttrs (_: { disallowedReferences = [ pkgs.jdk ]; });
+          }).overrideAttrs (old: {
+            # one of the modules (jdk.jpackage) has the full JDK's path
+            # written in its classes
+            nativeBuildInputs = old.nativeBuildInputs
+              ++ [ pkgs.removeReferencesTo ];
+            postFixup = (old.postFixup or "") + ''
+              find "$out" -type f -exec remove-references-to -t ${pkgs.jdk} {} +
+            '';
+            disallowedReferences = [ pkgs.jdk ];
+          });
           amaru-treasury-tx-packaged = mkExeWithRuntime "amaru-treasury-tx" [
             (pkgs.apache-jena.override { jre = packagedJava; })
             cqRdf

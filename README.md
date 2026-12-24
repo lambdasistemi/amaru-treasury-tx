@@ -83,6 +83,23 @@ chmod +x ./amaru-treasury-tx
 ./amaru-treasury-tx --help
 ```
 
+The `.deb` and the `.rpm` from the same release install the program
+under `/opt/amaru-treasury-tx`, where only root can change it, and put
+`amaru-treasury-tx` on the path:
+
+For release 0.2.22.0 (for another release, use the names of its files):
+
+```bash
+sudo dpkg -i amaru-treasury-tx-0.2.22.0-x86_64-linux.deb
+# or
+sudo rpm -U --nosignature amaru-treasury-tx-0.2.22.0-x86_64-linux.rpm
+```
+
+An earlier package is replaced by installing over it. On a machine that
+also has Nix, an earlier package with files under `/nix/store` is not
+replaced directly: the installation stops and prints the commands to run
+first.
+
 Or run from the flake without installing:
 
 ```bash

@@ -2467,12 +2467,21 @@
       }
     },
     "dev-assets_3": {
+      "inputs": {
+        "bundlers": [
+          "bundlers"
+        ],
+        "flake-utils": "flake-utils_22",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
       "locked": {
-        "lastModified": 1778180981,
-        "narHash": "sha256-t50OxgT3RZFkwBa1dLBo29uMkvfF3IgLlozeAUUiDGE=",
+        "lastModified": 1798114256,
+        "narHash": "sha256-RgOCLpiULFWTf6z5fdG8fadtautmf2/Qr20NihOJgJM=",
         "owner": "paolino",
         "repo": "dev-assets",
-        "rev": "b9718cb996f6348ba3fac3c9f237370505e91402",
+        "rev": "d843ccb322c7ab3f0871b69a9921ab627183e7cf",
         "type": "github"
       },
       "original": {
@@ -3365,6 +3374,24 @@
     "flake-utils_21": {
       "inputs": {
         "systems": "systems_21"
+      },
+      "locked": {
+        "lastModified": 1731533236,
+        "narHash": "sha256-l0KFg5HjrsfsO/JpG+r7fRrqm12kzFHyUHqHCVpMMbI=",
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "rev": "11707dc2f618dd54ca8739b309ec4fc024de578b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "flake-utils_22": {
+      "inputs": {
+        "systems": "systems_22"
       },
       "locked": {
         "lastModified": 1731533236,
@@ -13342,6 +13369,21 @@
       }
     },
     "systems_21": {
+      "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
+    },
+    "systems_22": {
       "locked": {
         "lastModified": 1681028828,
         "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",

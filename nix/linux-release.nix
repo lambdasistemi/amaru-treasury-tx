@@ -1,9 +1,13 @@
+# The AppImage, the DEB and the RPM of one executable, from the shared
+# packaging: the DEB and the RPM install the whole closure under
+# /opt/amaru-treasury-tx, writable by root alone.
 { pkgs
 , system
 , packageVersion
 , artifactVersion ? packageVersion
 , package
 , bundlers
+, dev-assets
 }:
 
 # Wrap the executable so it carries a CA store inside its own closure.
@@ -37,33 +41,41 @@ let
         fi
       done
     '';
+    meta.mainProgram = "amaru-treasury-tx";
   };
 
-  appImage = bundlers.bundlers.${system}.toAppImage packageWithCa;
-  deb = bundlers.bundlers.${system}.toDEB packageWithCa;
-  rpm = bundlers.bundlers.${system}.toRPM packageWithCa;
+  bundleAt = version:
+    dev-assets.lib.mkLinuxBundle {
+      inherit pkgs system bundlers;
+      executableName = "amaru-treasury-tx";
+      version = packageVersion;
+      artifactVersion = version;
+      package = packageWithCa;
+    };
+  bundle = bundleAt artifactVersion;
+  base = "amaru-treasury-tx-${artifactVersion}-${system}";
+
+  # The same files under the version of a next release, for the upgrade
+  # check: a build of the current version does not sort above the files
+  # already published for it.
+  nextVersion = pkgs.lib.concatStringsSep "." (pkgs.lib.imap0
+    (i: part: if i == 2 then toString (pkgs.lib.toInt part + 1) else part)
+    (pkgs.lib.splitString "." packageVersion));
 in
 pkgs.runCommand
-  "amaru-treasury-tx-${artifactVersion}-${system}-artifacts"
+  "${base}-artifacts"
   {
-    nativeBuildInputs = [ pkgs.coreutils pkgs.findutils ];
+    nativeBuildInputs = [ pkgs.coreutils ];
     passthru = {
-      inherit appImage deb rpm packageWithCa;
+      inherit (bundle) appImage deb rpm;
+      inherit packageWithCa;
+      upgradeProbe = bundleAt nextVersion;
     };
   } ''
   mkdir -p "$out"
 
-  cp -L ${appImage} "$out/amaru-treasury-tx-${artifactVersion}-${system}.AppImage"
-  cp -L ${appImage} "$out/amaru-treasury-tx.AppImage"
-
-  deb_file="$(find ${deb} -maxdepth 1 -type f -name '*.deb' | head -1)"
-  rpm_file="$(find ${rpm} -maxdepth 1 -type f -name '*.rpm' | head -1)"
-
-  test -n "$deb_file"
-  test -n "$rpm_file"
-
-  cp "$deb_file" "$out/amaru-treasury-tx-${artifactVersion}-${system}.deb"
-  cp "$rpm_file" "$out/amaru-treasury-tx-${artifactVersion}-${system}.rpm"
+  cp ${bundle}/${base}.{AppImage,deb,rpm} "$out/"
+  cp "$out/${base}.AppImage" "$out/amaru-treasury-tx.AppImage"
 
   (cd "$out" && sha256sum * > SHA256SUMS)
 ''

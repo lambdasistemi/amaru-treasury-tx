@@ -174,6 +174,10 @@ jobs:
           output: /tmp/dependencies.fresh.md
           title: "amaru-treasury-tx dependency graph"
           staleness: "false"
+      # the one pin Dependabot moves by itself
+      - name: Leave out the commit of dev-assets
+        working-directory: checkout
+        run: scripts/ci/leave-out-dev-assets-pin /tmp/dependencies.fresh.md
       - name: Compare with committed copy
         working-directory: checkout
         run: |
@@ -181,7 +185,7 @@ jobs:
           # diff(1) is not.
           if ! git --no-pager diff --no-index --exit-code \
                  docs/dependencies.md /tmp/dependencies.fresh.md; then
-            echo "::error::docs/dependencies.md is stale. Regenerate it with the dep-graph action (staleness: false) and commit the result." >&2
+            echo "::error::docs/dependencies.md is stale. Regenerate it with the dep-graph action (staleness: false), run scripts/ci/leave-out-dev-assets-pin on it and commit the result." >&2
             exit 1
           fi
           echo "dependency graph is up to date"

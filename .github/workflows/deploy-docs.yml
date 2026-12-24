@@ -80,9 +80,12 @@ jobs:
         with:
           path: checkout/site
           comment-marker: "<!-- docs-preview-url -->"
+          # a fork's token cannot comment
+          comment: ${{ github.event.pull_request.head.repo.fork == false }}
 
       - name: Comment app preview URL on PR
-        if: github.event_name == 'pull_request'
+        # a fork's token cannot comment
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false
         uses: actions/github-script@v9
         env:
           APP_PREVIEW_URL: https://preview.dev.plutimus.com/${{ github.repository }}/pr-${{ github.event.pull_request.number }}/app/

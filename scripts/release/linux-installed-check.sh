@@ -66,7 +66,9 @@ TTL
     result=$(run shacl validate --shapes /tmp/shapes.ttl --data "/tmp/$graph.ttl")
     want "Jena's shacl says sh:conforms $graph" grep -qE "sh:conforms +$graph" <<<"$result"
   done
-  want "no Java module file is shipped" test -z "$(find "$store" -name '*.jmod')"
+  # on its own line: a search that fails stops the script
+  modules=$(find "$store" -name '*.jmod')
+  want "no Java module file is shipped" test -z "$modules"
 }
 
 # walk TEST...: the entries of the system, apart from what the container and

@@ -321,7 +321,7 @@ gh workflow run darwin-release.yml \
 ```
 
 Dev mode builds the `.#darwin-dev-homebrew-artifacts` flake package on
-`macos-14`, uploads the tarball to the `dev-homebrew` prerelease, and
+`macos-15`, uploads the tarball to the `dev-homebrew` prerelease, and
 updates `Formula/amaru-treasury-tx-dev.rb` in
 `lambdasistemi/homebrew-tap`.
 

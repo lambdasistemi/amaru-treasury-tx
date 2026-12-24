@@ -89,8 +89,11 @@ for kind in deb rpm; do
     "$published/$name-0.2.22.0-$SYSTEM_SUFFIX.$kind"
 done
 curl -sSfL -o "$work/published/SHA256SUMS" "$published/SHA256SUMS"
-(cd "$work/published" && grep -E "  $name-0\.2\.22\.0-$SYSTEM_SUFFIX\.(deb|rpm)\$" SHA256SUMS |
-  sha256sum --quiet --check --strict)
+for kind in deb rpm; do
+  line=$(grep -E "  $name-0\.2\.22\.0-$SYSTEM_SUFFIX\.$kind\$" "$work/published/SHA256SUMS") ||
+    fail "SHA256SUMS does not list the published .$kind"
+  (cd "$work/published" && sha256sum --quiet --check --strict <<<"$line")
+done
 built=$(nix build --no-link --print-out-paths --accept-flake-config \
   "$withdrawn#linux-release-artifacts")
 cp "$built/$name-0.2.22.0-$SYSTEM_SUFFIX".{deb,rpm} "$work/withdrawn/"

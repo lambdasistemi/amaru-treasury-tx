@@ -1,0 +1,22 @@
+# The shared release tool only: its workflow and action pins and its flake
+# input, moved together in one pull request.
+version: 2
+
+multi-ecosystem-groups:
+  dev-assets:
+    schedule:
+      interval: daily
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    multi-ecosystem-group: dev-assets
+    patterns: ["paolino/dev-assets*"]
+    allow:
+      - dependency-name: "paolino/dev-assets*"
+  - package-ecosystem: nix
+    directory: /
+    multi-ecosystem-group: dev-assets
+    patterns: ["dev-assets"]
+    allow:
+      - dependency-name: "dev-assets"

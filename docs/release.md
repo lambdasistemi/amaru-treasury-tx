@@ -248,10 +248,8 @@ before building. A tag is publishable only when:
 
 Linux publishes AppImage, DEB, and RPM assets. Darwin publishes an
 aarch64-darwin tarball and updates the Homebrew tap. Each release
-bundle is smoke-tested before upload; Linux extracts the generated
-artifacts with `.#linux-artifact-smoke` and checks the
-`swap-wizard --help` signer surface, while Darwin installs the
-tap-qualified formula and runs its Homebrew test.
+bundle is tested before upload: Linux through the checks below, Darwin by
+installing the tap-qualified formula and running its Homebrew test.
 
 Linux builds the `.#linux-release-artifacts` flake package, which
 produces:
@@ -262,10 +260,22 @@ produces:
 - `amaru-treasury-tx-<version>-x86_64-linux.rpm`;
 - `SHA256SUMS`.
 
-Binary bundling for AppImage, DEB, and RPM lives in
-`nix/linux-release.nix`. The Linux Release workflow builds the flake
-package, runs the shared smoke app against the result, and then uploads
-the staged files.
+`nix/linux-release.nix` wraps the executable with its CA store and hands it
+to the shared packaging of `paolino/dev-assets`. The DEB and the RPM
+install it under `/opt/amaru-treasury-tx`, writable by root alone. Its Java
+carries no module files (`jmods`), which the shared packaging refuses, and
+Apache Jena runs on that same Java.
+
+The Linux Release workflow calls the shared `linux-packages.yml` workflow.
+That builds the files, runs `.#linux-artifact-smoke` on them, installs the
+DEB and the RPM and runs the AppImage on machines without Nix, and only then
+attaches the tested files to the release. It runs on every pull request;
+`linux / Linux packages` is the job that sums it up.
+
+`.#linux-artifact-smoke` needs docker and Nix. Beyond the shared smoke it
+checks, from each of the three files, the CA wrapper, the command help, and
+that Java and Jena's `shacl` run; and it installs a package of a next version
+over both sets of DEB and RPM packages published for 0.2.22.0.
 
 Darwin builds the `.#darwin-release-artifacts` flake package, which
 produces:
@@ -292,13 +302,12 @@ gh workflow run release.yml \
   -f mode=dev-linux
 ```
 
-Dev mode builds the `.#linux-dev-release-artifacts` flake package on
-the NixOS runner, uploads the AppImage, DEB, RPM, and checksums to the
-`dev-linux` prerelease, downloads the versioned assets back from that
-release, and runs `.#linux-artifact-smoke` against the downloaded files.
+Dev mode builds the `.#linux-dev-release-artifacts` flake package, tests it
+as above, uploads the AppImage, DEB, RPM, and checksums to the `dev-linux`
+prerelease, and compares the checksums GitHub shows with those of the tested
+files.
 
-On pull requests that touch the Linux workflow or Nix packaging, the
-same workflow runs in build-only dev mode and does not mutate releases.
+On pull requests the same workflow runs in dev mode and publishes nothing.
 
 ## Darwin dev Homebrew formula
 

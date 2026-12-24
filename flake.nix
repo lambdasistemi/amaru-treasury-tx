@@ -25,7 +25,11 @@
       url = "github:NixOS/bundlers";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    dev-assets.url = "github:paolino/dev-assets";
+    dev-assets = {
+      url = "github:paolino/dev-assets";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.bundlers.follows = "bundlers";
+    };
     iohkNix = {
       url =
         "github:input-output-hk/iohk-nix/f444d972c301ddd9f23eac4325ffcc8b5766eee9";
@@ -411,6 +415,19 @@
             [ pkgs.apache-jena cqRdf pkgs.jdk pkgs.which ];
           amaru-treasury-tx =
             mkExeWithRuntime "amaru-treasury-tx" rdfRuntimeInputs;
+          # The Linux release files carry one Java without module files
+          # (jmods), which the shared packaging refuses, and Jena built
+          # on that same Java so that no second one comes with it.
+          packagedJava = (pkgs.jre_minimal.override {
+            jdk = pkgs.jdk;
+            modules = [ "ALL-MODULE-PATH" ];
+          }).overrideAttrs (_: { disallowedReferences = [ pkgs.jdk ]; });
+          amaru-treasury-tx-packaged = mkExeWithRuntime "amaru-treasury-tx" [
+            (pkgs.apache-jena.override { jre = packagedJava; })
+            cqRdf
+            packagedJava
+            pkgs.which
+          ];
           amaru-treasury-tx-api =
             mkExeWithRuntime "amaru-treasury-tx-api" rdfRuntimeInputs;
           amaru-treasury-intent-schema =
@@ -464,27 +481,25 @@
                   "\n  conflicts_with \"amaru-treasury-tx\", because: \"both install the same command-line tools\"";
               };
             };
+          mkLinuxRelease = args:
+            import ./nix/linux-release.nix ({
+              inherit pkgs system packageVersion;
+              inherit (inputs) bundlers dev-assets;
+              package = amaru-treasury-tx-packaged;
+            } // args);
           linuxReleasePackages = pkgs.lib.optionalAttrs
             pkgs.stdenv.isLinux
-            {
-              linux-release-artifacts =
-                import ./nix/linux-release.nix {
-                  inherit pkgs system packageVersion;
-                  package = amaru-treasury-tx;
-                  bundlers = inputs.bundlers;
-                };
+            (let release = mkLinuxRelease { };
+            in {
+              linux-release-artifacts = release;
               linux-dev-release-artifacts =
-                import ./nix/linux-release.nix {
-                  inherit pkgs system packageVersion;
-                  artifactVersion = devArtifactVersion;
-                  package = amaru-treasury-tx;
-                  bundlers = inputs.bundlers;
-                };
-              linux-artifact-smoke =
-                import ./nix/linux-artifact-smoke.nix {
-                  inherit pkgs system;
-                };
-            };
+                mkLinuxRelease { artifactVersion = devArtifactVersion; };
+              linux-artifact-smoke = import ./nix/linux-artifact-smoke.nix {
+                inherit pkgs system;
+                inherit (inputs) dev-assets;
+                upgradeProbe = release.upgradeProbe;
+              };
+            });
         in {
           packages = {
             default = amaru-treasury-tx;

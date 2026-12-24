@@ -4,6 +4,19 @@ All notable changes to `amaru-treasury-tx` are documented here.
 
 ## Unreleased
 
+## [0.2.23.0](https://github.com/lambdasistemi/amaru-treasury-tx/compare/v0.2.22.0...v0.2.23.0) (2026-12-24)
+
+### Features
+
+* **tx-build:** write a cardano-wallet-tools bundle with --bundle (#528) ([76b7970](https://github.com/lambdasistemi/amaru-treasury-tx/commit/76b79700a81d8aea4a6cee6e3b6412e7771639b4))
+
+### Bug Fixes
+
+* **tx-build:** refuse a --bundle path that names --out or --report (#528) ([0f9c30d](https://github.com/lambdasistemi/amaru-treasury-tx/commit/0f9c30db9a0b31de14bc85319aac7f6b2bb3b687))
+* **tx-build:** treat --out - as a file when comparing with --bundle (#528) ([4940f45](https://github.com/lambdasistemi/amaru-treasury-tx/commit/4940f450808bdb3c5290f3c00d02d9ae6fdedd86))
+* **tx-build:** refuse a clashing --bundle path before reading the intent ([a14a156](https://github.com/lambdasistemi/amaru-treasury-tx/commit/a14a156f52ca430682641c55035fa1712892ee2b))
+* **ci:** ask for the tap token only when the Homebrew tap is updated ([de78795](https://github.com/lambdasistemi/amaru-treasury-tx/commit/de787954f27b324c82986a407f1dd35e20319a98))
+
 ## [0.2.22.0](https://github.com/lambdasistemi/amaru-treasury-tx/compare/v0.2.21.2...v0.2.22.0) (2026-10-26)
 
 ### Features

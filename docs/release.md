@@ -272,10 +272,10 @@ DEB and the RPM and runs the AppImage on machines without Nix, and only then
 attaches the tested files to the release. It runs on every pull request;
 `linux / Linux packages` is the job that sums it up.
 
-`.#linux-artifact-smoke` needs docker and Nix. Beyond the shared smoke it
-checks, from each of the three files, the CA wrapper, the command help, and
-that Java and Jena's `shacl` run; and it installs a package of a next version
-over both sets of DEB and RPM packages published for 0.2.22.0.
+`.#linux-artifact-smoke` needs docker. Beyond the shared smoke it checks,
+from each of the three files, the CA wrapper, the command help, and that Java
+and Jena's `shacl` run; and it installs a package of a next version over the
+DEB and RPM published for 0.2.22.0.
 
 Darwin builds the `.#darwin-release-artifacts` flake package, which
 produces:

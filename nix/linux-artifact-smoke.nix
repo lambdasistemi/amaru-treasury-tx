@@ -10,7 +10,7 @@ let
 in
 pkgs.writeShellApplication {
   name = "linux-artifact-smoke";
-  # docker and nix are the machine's own
+  # docker is the machine's own
   runtimeInputs = [ pkgs.coreutils pkgs.curl pkgs.dpkg pkgs.findutils pkgs.gnugrep ];
   text = ''
     export SHARED_SMOKE=${shared}/bin/linux-artifact-smoke

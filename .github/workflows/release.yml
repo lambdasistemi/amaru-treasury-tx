@@ -44,7 +44,7 @@ jobs:
     # to make the release and attach the files; never used on a pull request
     permissions:
       contents: write
-    uses: paolino/dev-assets/.github/workflows/linux-packages.yml@d843ccb322c7ab3f0871b69a9921ab627183e7cf
+    uses: paolino/dev-assets/.github/workflows/linux-packages.yml@07abcd52942737fd66999bc1516af5f4c665a31f
     with:
       programs: |
         [{"name": "amaru-treasury-tx",
